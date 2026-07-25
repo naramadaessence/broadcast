@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { env, pipeline } from '@huggingface/transformers';
 import KnowledgeBase from '../models/KnowledgeBase.js';
 import Product from '../models/Product.js';
 import FaqPhrasing from '../models/FaqPhrasing.js';
@@ -12,22 +11,34 @@ import { embeddingForTenant } from '../config/embeddingConfig.js';
 const LEGACY_MODEL_ID = 'Xenova/multilingual-e5-small';
 const TRANSFORMERS_CACHE_DIR = process.env.TRANSFORMERS_CACHE_DIR || path.join(os.tmpdir(), 'narmada-transformers-cache');
 const extractors = new Map();
+let transformersModule = null;
 
-function configureTransformersRuntime() {
-    try {
-        fs.mkdirSync(TRANSFORMERS_CACHE_DIR, { recursive: true });
-        env.cacheDir = TRANSFORMERS_CACHE_DIR;
-    } catch (err) {
-        console.warn('[SmartResponder] Unable to prepare local model cache:', err.message);
+async function getTransformers() {
+    if (!transformersModule) {
+        try {
+            fs.mkdirSync(TRANSFORMERS_CACHE_DIR, { recursive: true });
+            const mod = await import('@huggingface/transformers');
+            if (mod?.env) {
+                mod.env.cacheDir = TRANSFORMERS_CACHE_DIR;
+            }
+            transformersModule = mod;
+        } catch (err) {
+            console.warn('[SmartResponder] Unable to load @huggingface/transformers module:', err.message);
+            return null;
+        }
     }
+    return transformersModule;
 }
-
-configureTransformersRuntime();
 
 export async function getExtractor(modelId = LEGACY_MODEL_ID) {
     if (!extractors.has(modelId)) {
+        const tf = await getTransformers();
+        if (!tf || !tf.pipeline) {
+            console.warn(`[SmartResponder] Local embedding pipeline unavailable for model ${modelId}.`);
+            return null;
+        }
         console.log(`[SmartResponder] Loading local embedding model ${modelId}...`);
-        const extractor = await pipeline('feature-extraction', modelId);
+        const extractor = await tf.pipeline('feature-extraction', modelId);
         extractors.set(modelId, extractor);
         console.log(`[SmartResponder] Model ${modelId} loaded successfully.`);
     }
@@ -46,6 +57,7 @@ export async function generateEmbedding(text, opts = {}) {
     const modelId = opts.modelId || LEGACY_MODEL_ID;
     const prefix = opts.prefix || '';
     const extractor = await getExtractor(modelId);
+    if (!extractor) return null;
     const input = prefix ? `${prefix}${text}` : text;
     const output = await extractor(input, { pooling: 'mean', normalize: true });
     return Array.from(output.data);

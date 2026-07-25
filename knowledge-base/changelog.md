@@ -1,15 +1,16 @@
 # Changelog
 
-## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Module Resolution Throws, Socket Listen, and package.json Entry Point
-**What**: Prevented top-level ESM module throws in `config.js` (`jwtSecret`) and `database.js` (`resolveMongoUri`), fixed `package.json` `"main"` to `src/server.js`, updated `server.listen()` to handle TCP ports and UNIX domain sockets safely, and made DB connection async on boot.
-**Why**: When Hostinger set `NODE_ENV=production` without pre-populating environment variables during script parsing, `config.js` threw a synchronous error during ESM module resolution. This killed Node on boot before `server.listen()` or any logger could start, causing 503 Service Unavailable and empty runtime logs.
+## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Native Module Import, Socket Listen, and package.json Entry Point
+**What**: Lazy-loaded `@huggingface/transformers` in `smartResponder.js` to prevent native `onnxruntime-node` import failures on Linux containers from crashing Node on startup, prevented top-level ESM module throws in `config.js` (`jwtSecret`) and `database.js` (`resolveMongoUri`), fixed `package.json` `"main"` to `src/server.js`, updated `server.listen()` to handle TCP ports and UNIX domain sockets safely, and made DB connection async on boot.
+**Why**: Hostinger Linux environment had multiple top-level script evaluation failure vectors that killed the Node process on boot before HTTP server listening or logger attachment, resulting in 503 Service Unavailable errors and empty runtime logs.
 **Files Changed**:
+- `backend/src/services/smartResponder.js` — Lazy load `@huggingface/transformers`
 - `backend/src/config.js` — Safe fallback and warning log for `jwtSecret`
 - `backend/src/database.js` — Safe fallback for `resolveMongoUri`
 - `backend/package.json` — Fixed `main` to `src/server.js`
 - `backend/src/server.js` — Handle socket paths and TCP ports safely
 - `backend/src/app.js` — Enhanced `/health` endpoint
-- `knowledge-base/known-issues.md` — Updated ISSUE-035
+- `knowledge-base/known-issues.md`
 - `knowledge-base/changelog.md`
 **What**: Downgraded `mongoose` from `^9.7.2` to `^8.13.0` and `transliteration` from `^2.6.1` to `^2.3.5` to fix deployment on Hostinger.
 **Why**: Hostinger runs Node v18.20.8, but mongoose 9.x, mongodb 7.x, bson 7.x, and transliteration 2.6.x all require Node >=20.19.0. The `EBADENGINE` warnings caused the deployment to fail. Mongoose v8 is API-compatible with the project's usage patterns.
