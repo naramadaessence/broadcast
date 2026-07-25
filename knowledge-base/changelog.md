@@ -1,15 +1,17 @@
 # Changelog
 
-## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Entry Point Resolution, Socket Listen, and Native Module Isolation
-**What**: Created root `package.json`, root `server.js`, root `index.js`, `src/server.js`, `backend/server.js`, and `backend/index.js` entry point proxies pointing to `backend/src/server.js`, lazy-loaded `@huggingface/transformers` in `smartResponder.js`, prevented top-level ESM module throws in `config.js` and `database.js`, and updated `server.listen()` to handle TCP ports and UNIX domain sockets safely.
-**Why**: Hostinger's Node.js Web Application Manager executes `npm start` or `node <entry>` across various working directory assumptions (root vs `backend` vs `broadcast-main/backend`). Adding entry point proxies across root and backend folders ensures that no matter how Hostinger resolves the entry file, Node will always locate and execute the Express server.
+## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Entry Point Resolution, Dual-Stack Listen, and Native Module Isolation
+**What**: Simplified `server.listen(port)` to support dual-stack IPv4/IPv6 `localhost` proxying on Hostinger containers, added static `frontend/dist` SPA fallback serving in `app.js`, created root/backend entry point proxies (`package.json`, `server.js`, `index.js`), and lazy-loaded `@huggingface/transformers` in `smartResponder.js`.
+**Why**: Hostinger Nginx proxy connects over `localhost` (`::1` or `127.0.0.1`). Restricting listen to `0.0.0.0` explicitly on certain Linux containers caused connection refused for `localhost` requests.
 **Files Changed**:
-- `package.json` — [NEW] Root package.json
-- `server.js` — [NEW] Root server.js proxy
-- `index.js` — [NEW] Root index.js proxy
-- `src/server.js` — [NEW] Root src/server.js proxy
-- `backend/server.js` — [NEW] Backend server.js proxy
-- `backend/index.js` — [NEW] Backend index.js proxy
+- `backend/src/server.js` — Dual-stack `server.listen(port)`
+- `backend/src/app.js` — Added static `frontend/dist` SPA fallback serving
+- `package.json` — Root package.json
+- `server.js` — Root server.js proxy
+- `index.js` — Root index.js proxy
+- `src/server.js` — Root src/server.js proxy
+- `backend/server.js` — Backend server.js proxy
+- `backend/index.js` — Backend index.js proxy
 - `backend/src/services/smartResponder.js` — Lazy load `@huggingface/transformers`
 - `backend/src/config.js` — Safe fallback for `jwtSecret`
 - `backend/src/database.js` — Safe fallback for `resolveMongoUri`

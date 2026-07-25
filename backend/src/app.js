@@ -67,7 +67,18 @@ app.get('/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
-app.get('/', (req, res) => res.json({ message: 'WhatsApp Marketing Platform API (MongoDB)' }));
+app.get('/api', (req, res) => res.json({ message: 'WhatsApp Marketing Platform API (MongoDB)' }));
+
+const frontendDistPath = join(__dirname, '../../frontend/dist');
+if (existsSync(frontendDistPath)) {
+    app.use(express.static(frontendDistPath));
+    app.get('*', (req, res, next) => {
+        if (req.path.startsWith('/api') || req.path === '/health') return next();
+        res.sendFile(join(frontendDistPath, 'index.html'));
+    });
+} else {
+    app.get('/', (req, res) => res.json({ message: 'WhatsApp Marketing Platform API (MongoDB)' }));
+}
 app.use('/api/v1/uploads', express.static(getUploadsDir()));
 
 // Public Webhook (No Auth)

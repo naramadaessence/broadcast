@@ -14,20 +14,14 @@ const startServer = async () => {
         // Initialize WebSocket
         initWebSocket(server);
 
-        // Start listening on port or unix socket for host compatibility
+        // Start listening on port or socket (dual-stack IPv4/IPv6 & socket compatible)
         const rawPort = config.port;
         const port = isNaN(Number(rawPort)) ? rawPort : Number(rawPort);
 
-        const listenCb = () => {
-            console.log(`WhatsApp Broadcast API running on ${typeof port === 'number' ? `http://0.0.0.0:${port}` : port}`);
+        server.listen(port, () => {
+            console.log(`WhatsApp Broadcast API running on port/socket: ${port}`);
             console.log(`Environment: ${config.nodeEnv}`);
-        };
-
-        if (typeof port === 'number') {
-            server.listen(port, '0.0.0.0', listenCb);
-        } else {
-            server.listen(port, listenCb);
-        }
+        });
 
         // Initialize database asynchronously to prevent hard process exit before server binds
         initDatabase().then(() => {
