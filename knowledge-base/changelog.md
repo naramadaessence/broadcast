@@ -1,11 +1,17 @@
 # Changelog
 
-## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Native Module Import, Socket Listen, and package.json Entry Point
-**What**: Lazy-loaded `@huggingface/transformers` in `smartResponder.js` to prevent native `onnxruntime-node` import failures on Linux containers from crashing Node on startup, prevented top-level ESM module throws in `config.js` (`jwtSecret`) and `database.js` (`resolveMongoUri`), fixed `package.json` `"main"` to `src/server.js`, updated `server.listen()` to handle TCP ports and UNIX domain sockets safely, and made DB connection async on boot.
-**Why**: Hostinger Linux environment had multiple top-level script evaluation failure vectors that killed the Node process on boot before HTTP server listening or logger attachment, resulting in 503 Service Unavailable errors and empty runtime logs.
+## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Entry Point Resolution, Socket Listen, and Native Module Isolation
+**What**: Created root `package.json`, root `server.js`, root `index.js`, `src/server.js`, `backend/server.js`, and `backend/index.js` entry point proxies pointing to `backend/src/server.js`, lazy-loaded `@huggingface/transformers` in `smartResponder.js`, prevented top-level ESM module throws in `config.js` and `database.js`, and updated `server.listen()` to handle TCP ports and UNIX domain sockets safely.
+**Why**: Hostinger's Node.js Web Application Manager executes `npm start` or `node <entry>` across various working directory assumptions (root vs `backend` vs `broadcast-main/backend`). Adding entry point proxies across root and backend folders ensures that no matter how Hostinger resolves the entry file, Node will always locate and execute the Express server.
 **Files Changed**:
+- `package.json` — [NEW] Root package.json
+- `server.js` — [NEW] Root server.js proxy
+- `index.js` — [NEW] Root index.js proxy
+- `src/server.js` — [NEW] Root src/server.js proxy
+- `backend/server.js` — [NEW] Backend server.js proxy
+- `backend/index.js` — [NEW] Backend index.js proxy
 - `backend/src/services/smartResponder.js` — Lazy load `@huggingface/transformers`
-- `backend/src/config.js` — Safe fallback and warning log for `jwtSecret`
+- `backend/src/config.js` — Safe fallback for `jwtSecret`
 - `backend/src/database.js` — Safe fallback for `resolveMongoUri`
 - `backend/package.json` — Fixed `main` to `src/server.js`
 - `backend/src/server.js` — Handle socket paths and TCP ports safely

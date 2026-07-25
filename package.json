@@ -1,0 +1,11 @@
+{
+  "name": "narmada-broadcast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "build": "cd backend && npm install"
+  }
+}
