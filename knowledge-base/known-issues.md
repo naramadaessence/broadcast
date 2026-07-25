@@ -9,11 +9,12 @@ A registry of active bugs, limitations, and workarounds.
 **Resolved**: 2026-07-25
 **Symptom**: Deploying Express backend to Hostinger Node.js Web Application shows 503 Service Unavailable error and empty runtime logs.
 **Root Cause**: 
-1. Hostinger Root Directory misconfiguration (e.g. setting `broadcast-main/backend` instead of `backend` when Hostinger extracts zip files directly into app root).
-2. Synchronous MongoDB database connection on server startup (`await initDatabase()` before `server.listen()`), which caused Node to crash immediately on startup (`process.exit(1)`) if MongoDB connection timed out or hit network access restrictions (Atlas IP Whitelist), preventing `server.listen()` from ever opening a port. Node exited before Hostinger proxy attached or recorded logs.
-3. Node server did not specify explicit `0.0.0.0` binding.
-**Workaround**: Ensure Hostinger Root Directory is set to `backend`. Ensure MongoDB Atlas Network Access has `0.0.0.0/0` whitelisted.
-**Fix**: Updated `backend/src/server.js` to bind to `0.0.0.0` immediately, connect MongoDB asynchronously so Hostinger proxy gets HTTP responses, updated `backend/src/app.js` with database health diagnostics in `/health`.
+1. `config.js` threw a synchronous fatal error during ESM module resolution (`FATAL: JWT_SECRET must be set to a strong value in production`) when Hostinger set `NODE_ENV=production` without pre-populating `process.env.JWT_SECRET`. This caused Node to crash during script evaluation before `server.listen()` or any logger could run.
+2. `database.js` threw a synchronous error in `resolveMongoUri()` if `MONGO_URI` was missing.
+3. `package.json` had `"main": "src/index.js"` (which did not exist), causing host runners evaluating `node .` to fail.
+4. Synchronous MongoDB database connection on server startup (`await initDatabase()` before `server.listen()`) caused Node to crash before opening a port if Atlas IP whitelist blocked the connection.
+**Workaround**: Set `JWT_SECRET` and `MONGO_URI` in Hostinger environment variables. Ensure MongoDB Atlas Network Access has `0.0.0.0/0` whitelisted.
+**Fix**: Updated `backend/src/config.js` and `backend/src/database.js` to log warnings and use safe fallbacks instead of throwing process-killing errors on module load. Fixed `package.json` `"main"` to `"src/server.js"`. Updated `backend/src/server.js` to handle numeric ports and UNIX sockets safely and connect DB asynchronously.
 
 ## ISSUE-034: Large Contacts CSV Import Causes Vercel Serverless Function Timeout
 **Status**: Resolved

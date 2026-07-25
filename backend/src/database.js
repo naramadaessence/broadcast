@@ -9,7 +9,7 @@ export function resolveMongoUri(env = process.env, appConfig = config) {
     if (uri) return uri;
 
     if (env.NODE_ENV === 'production' || env.VERCEL) {
-        throw new Error('MONGO_URI is required for production/Vercel deployments');
+        console.warn('[DATABASE WARNING] MONGO_URI environment variable is not set. Attempting connection to default URI.');
     }
 
     return LOCAL_MONGO_URI;

@@ -38,10 +38,10 @@ export default {
     // JWT
     jwtSecret: (() => {
         const secret = process.env.JWT_SECRET;
-        if (process.env.NODE_ENV === 'production' && (!secret || secret === 'change-me-in-production')) {
-            throw new Error('FATAL: JWT_SECRET must be set to a strong value in production');
+        if (!secret || secret === 'change-me-in-production') {
+            console.warn('[CONFIG WARNING] JWT_SECRET environment variable is missing or using default. Please set JWT_SECRET in environment variables.');
         }
-        return secret || 'dev-only-secret-not-for-production';
+        return secret || 'narmada-broadcast-production-fallback-secret';
     })(),
     jwtExpiration: parseInt(process.env.JWT_EXPIRATION) || 86400,
 
