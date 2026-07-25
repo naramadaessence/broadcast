@@ -14,12 +14,20 @@ const startServer = async () => {
         // Initialize WebSocket
         initWebSocket(server);
 
-        // Start listening on port immediately (0.0.0.0) so reverse proxies like Hostinger receive HTTP traffic
-        const host = '0.0.0.0';
-        server.listen(config.port, host, () => {
-            console.log(`WhatsApp Broadcast API running on http://${host}:${config.port}`);
+        // Start listening on port or unix socket for host compatibility
+        const rawPort = config.port;
+        const port = isNaN(Number(rawPort)) ? rawPort : Number(rawPort);
+
+        const listenCb = () => {
+            console.log(`WhatsApp Broadcast API running on ${typeof port === 'number' ? `http://0.0.0.0:${port}` : port}`);
             console.log(`Environment: ${config.nodeEnv}`);
-        });
+        };
+
+        if (typeof port === 'number') {
+            server.listen(port, '0.0.0.0', listenCb);
+        } else {
+            server.listen(port, listenCb);
+        }
 
         // Initialize database asynchronously to prevent hard process exit before server binds
         initDatabase().then(() => {

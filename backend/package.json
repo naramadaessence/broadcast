@@ -2,7 +2,7 @@
     "name": "whatsapp-broadcast-api",
     "version": "1.0.0",
     "description": "WhatsApp Broadcast SaaS - Backend API",
-    "main": "src/index.js",
+    "main": "src/server.js",
     "type": "module",
     "scripts": {
         "start": "node src/server.js",
