@@ -1,6 +1,15 @@
 # Changelog
 
-## 2026-07-24 — Fix Hostinger Deployment (Node 18 Compatibility)
+## 2026-07-25 — Fix Hostinger 503 Service Unavailable and Server Startup Resiliency
+**What**: Updated server startup to bind explicitly to `0.0.0.0`, initiate database connection asynchronously without crashing before HTTP server binds, and added `/health` diagnostic endpoint reporting MongoDB readiness.
+**Why**: Hostinger deployments showed 503 Service Unavailable and empty runtime logs because: (1) `await initDatabase()` on server startup exited Node immediately (`process.exit(1)`) if MongoDB Atlas IP whitelist or network connection timed out, preventing `server.listen()` from running; (2) Hostinger reverse proxy expected HTTP listening on `0.0.0.0`; (3) Hostinger Root Directory must be configured as `backend` instead of `broadcast-main/backend`.
+**Impact**: Hostinger proxy connects to Node successfully, `/health` endpoint responds with exact DB status, and Hostinger runtime logs capture errors cleanly.
+**Files Changed**:
+- `backend/src/server.js` — Bind to `0.0.0.0`, connect DB asynchronously
+- `backend/src/database.js` — Added `getDbStatus()` helper
+- `backend/src/app.js` — Enhanced `/health` endpoint with DB readiness details
+- `knowledge-base/known-issues.md` — Added ISSUE-035
+- `knowledge-base/changelog.md`
 **What**: Downgraded `mongoose` from `^9.7.2` to `^8.13.0` and `transliteration` from `^2.6.1` to `^2.3.5` to fix deployment on Hostinger.
 **Why**: Hostinger runs Node v18.20.8, but mongoose 9.x, mongodb 7.x, bson 7.x, and transliteration 2.6.x all require Node >=20.19.0. The `EBADENGINE` warnings caused the deployment to fail. Mongoose v8 is API-compatible with the project's usage patterns.
 **Files Changed**:

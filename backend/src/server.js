@@ -8,26 +8,28 @@ import { initWebSocket } from './services/websocket.js';
 
 const startServer = async () => {
     try {
-        // Initialize database first
-        await initDatabase();
-
-        // Pre-warm the NLP model in the background
-        initModel().catch(console.error);
-
         // Create HTTP server
         const server = createServer(app);
 
         // Initialize WebSocket
         initWebSocket(server);
 
-        // Start server
-        server.listen(config.port, () => {
-            console.log(`WhatsApp Broadcast API running on port ${config.port}`);
+        // Start listening on port immediately (0.0.0.0) so reverse proxies like Hostinger receive HTTP traffic
+        const host = '0.0.0.0';
+        server.listen(config.port, host, () => {
+            console.log(`WhatsApp Broadcast API running on http://${host}:${config.port}`);
             console.log(`Environment: ${config.nodeEnv}`);
+        });
+
+        // Initialize database asynchronously to prevent hard process exit before server binds
+        initDatabase().then(() => {
+            console.log('[Server] Database initialization completed.');
+            initModel().catch(err => console.error('[NLP Model] Pre-warm failed:', err.message));
+        }).catch(err => {
+            console.error('[Database] Connection failure during startup:', err.message);
         });
     } catch (error) {
         console.error('Failed to start server:', error);
-        process.exit(1);
     }
 };
 

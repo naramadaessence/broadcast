@@ -34,5 +34,14 @@ export const run = async () => ({ changes: 0, lastInsertRowid: 0 });
 export const getTenantById = async () => null;
 export const getTenantBySlug = async () => null;
 
+export function getDbStatus() {
+    const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+    return {
+        initialized,
+        state: states[mongoose.connection.readyState] || 'unknown',
+        readyState: mongoose.connection.readyState,
+    };
+}
+
 export { initDatabase };
-export default { initDatabase, query, get, run, getTenantById, getTenantBySlug };
+export default { initDatabase, getDbStatus, query, get, run, getTenantById, getTenantBySlug };

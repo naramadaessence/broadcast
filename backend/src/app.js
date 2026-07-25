@@ -58,7 +58,15 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-slug'],
 }));
 
-app.get('/health', (req, res) => res.json({ status: 'healthy' }));
+app.get('/health', (req, res) => {
+    const dbStatus = getDbStatus();
+    res.status(dbStatus.readyState === 1 ? 200 : 503).json({
+        status: dbStatus.readyState === 1 ? 'healthy' : 'degraded',
+        database: dbStatus,
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString()
+    });
+});
 app.get('/', (req, res) => res.json({ message: 'WhatsApp Marketing Platform API (MongoDB)' }));
 app.use('/api/v1/uploads', express.static(getUploadsDir()));
 

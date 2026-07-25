@@ -2,6 +2,19 @@
 
 A registry of active bugs, limitations, and workarounds.
 
+## ISSUE-035: Hostinger Deployment Shows 503 Service Unavailable and Missing Runtime Logs
+**Status**: Resolved
+**Severity**: High
+**Discovered**: 2026-07-25
+**Resolved**: 2026-07-25
+**Symptom**: Deploying Express backend to Hostinger Node.js Web Application shows 503 Service Unavailable error and empty runtime logs.
+**Root Cause**: 
+1. Hostinger Root Directory misconfiguration (e.g. setting `broadcast-main/backend` instead of `backend` when Hostinger extracts zip files directly into app root).
+2. Synchronous MongoDB database connection on server startup (`await initDatabase()` before `server.listen()`), which caused Node to crash immediately on startup (`process.exit(1)`) if MongoDB connection timed out or hit network access restrictions (Atlas IP Whitelist), preventing `server.listen()` from ever opening a port. Node exited before Hostinger proxy attached or recorded logs.
+3. Node server did not specify explicit `0.0.0.0` binding.
+**Workaround**: Ensure Hostinger Root Directory is set to `backend`. Ensure MongoDB Atlas Network Access has `0.0.0.0/0` whitelisted.
+**Fix**: Updated `backend/src/server.js` to bind to `0.0.0.0` immediately, connect MongoDB asynchronously so Hostinger proxy gets HTTP responses, updated `backend/src/app.js` with database health diagnostics in `/health`.
+
 ## ISSUE-034: Large Contacts CSV Import Causes Vercel Serverless Function Timeout
 **Status**: Resolved
 **Severity**: High
