@@ -2444,25 +2444,10 @@ tr:hover td {
   box-shadow: 0 14px 24px -18px rgba(16, 185, 129, 0.95);
 }
 
-.chat-composer-send.is-muted {
-  background: #64748b;
-}
-
 .chat-composer-icon:disabled,
 .chat-composer-send:disabled {
   opacity: 0.48;
   cursor: not-allowed;
-}
-
-.chat-recording-bar {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 16px;
-  border: 1px solid #fecaca;
-  border-radius: 999px;
-  background: #fff7f7;
 }
 
 .auth-page {

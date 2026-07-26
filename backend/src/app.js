@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import config from './config.js';
 import { auth } from './middleware/auth.js';
 import { loadSettings } from './middleware/loadSettings.js';
-import { initDatabase } from './database.js';
+import { initDatabase, getDbStatus } from './database.js';
 import { getUploadsDir } from './utils/uploads.js';
 
 // Initialize DB for serverless environment

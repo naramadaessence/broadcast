@@ -21,6 +21,11 @@ if (!process.env.DB_USER) {
 
 console.log(`[CONFIG] NODE_ENV=${process.env.NODE_ENV} SUPER_ADMIN_EMAILS="${process.env.SUPER_ADMIN_EMAILS}"`);
 
+// Long enough that a leaked or guessed value is not brute-forceable. Only enforced
+// outside development, where a throwaway secret keeps local setup friction-free.
+const MIN_JWT_SECRET_LENGTH = 32;
+const DEV_ONLY_JWT_SECRET = 'development-only-insecure-jwt-secret';
+
 export default {
     port: process.env.PORT || 3000,
     nodeEnv: process.env.NODE_ENV || 'development',
@@ -36,12 +41,38 @@ export default {
     },
 
     // JWT
+    // Production has no fallback secret on purpose. A committed default lets
+    // anyone who can read this source mint valid admin tokens, which now guards
+    // the order/contact data. Rather than throwing at import time — that would
+    // kill the process before it binds a port, giving a 503 with no logs — this
+    // resolves to null and the auth middleware refuses to issue or accept tokens.
     jwtSecret: (() => {
         const secret = process.env.JWT_SECRET;
-        if (!secret || secret === 'change-me-in-production') {
-            console.warn('[CONFIG WARNING] JWT_SECRET environment variable is missing or using default. Please set JWT_SECRET in environment variables.');
+        const rejected = new Set([
+            'change-me-in-production',
+            'narmada-broadcast-production-fallback-secret',
+        ]);
+
+        if (secret && !rejected.has(secret) && secret.length >= MIN_JWT_SECRET_LENGTH) {
+            return secret;
         }
-        return secret || 'narmada-broadcast-production-fallback-secret';
+
+        const reason = !secret
+            ? 'is not set'
+            : rejected.has(secret)
+                ? 'is a known placeholder value'
+                : `is shorter than ${MIN_JWT_SECRET_LENGTH} characters`;
+
+        if (process.env.NODE_ENV === 'production') {
+            console.error(
+                `[CONFIG] FATAL: JWT_SECRET ${reason}. Sign-in is disabled until it is set. ` +
+                'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"'
+            );
+            return null;
+        }
+
+        console.warn(`[CONFIG WARNING] JWT_SECRET ${reason}; falling back to a development-only secret.`);
+        return DEV_ONLY_JWT_SECRET;
     })(),
     jwtExpiration: parseInt(process.env.JWT_EXPIRATION) || 86400,
 

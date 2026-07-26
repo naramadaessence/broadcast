@@ -1,8 +1,13 @@
 import express from 'express';
 
 import Order from '../models/Order.js';
+import { auth } from '../middleware/auth.js';
 
 const router = express.Router();
+
+// Every route here reads customer records — names, phone numbers, addresses —
+// and /remind sends WhatsApp messages at the tenant's cost.
+router.use(auth);
 
 router.get('/', async (req, res) => {
     try {

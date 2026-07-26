@@ -8,13 +8,12 @@
         "start": "node src/server.js",
         "dev": "node --watch src/server.js",
         "test": "node --test test/*.test.js",
-        "postinstall": "node -e \"const fs = require('fs'); const p = 'node_modules/onnxruntime-node/bin/napi/v3'; if (fs.existsSync(p)) { ['darwin', 'win32', 'darwin-arm64'].forEach(d => fs.rmSync(p + '/' + d, {recursive: true, force: true})); }\""
+        "postinstall": "node scripts/prune-onnx-binaries.mjs"
     },
     "engines": {
         "node": ">=18.0.0"
     },
     "dependencies": {
-        "@huggingface/transformers": "^4.2.0",
         "@vitalets/google-translate-api": "^9.2.1",
         "any-ascii": "^0.3.3",
         "bcryptjs": "^2.4.3",
@@ -29,6 +28,9 @@
         "razorpay": "^2.9.6",
         "socket.io": "^4.8.3",
         "transliteration": "2.3.5"
+    },
+    "optionalDependencies": {
+        "@huggingface/transformers": "^4.2.0"
     },
     "overrides": {
         "ws": "^8.21.0"

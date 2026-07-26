@@ -139,108 +139,6 @@ export default function WhatsAppChat() {
 
     const [mobileShowChat, setMobileShowChat] = useState(false);
 
-    // Voice Recording states
-    const [isRecording, setIsRecording] = useState(false);
-    const [recordingTime, setRecordingTime] = useState(0);
-    const mediaRecorderRef = useRef(null);
-    const audioChunksRef = useRef([]);
-    const timerRef = useRef(null);
-
-    const formatDuration = (seconds) => {
-        const mins = Math.floor(seconds / 60);
-        const secs = seconds % 60;
-        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    };
-
-    const startRecording = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            audioChunksRef.current = [];
-
-            const options = { mimeType: 'audio/webm' };
-            let mediaRecorder;
-            try {
-                mediaRecorder = new MediaRecorder(stream, options);
-            } catch {
-                // Fallback for Safari/iOS
-                mediaRecorder = new MediaRecorder(stream);
-            }
-
-            mediaRecorderRef.current = mediaRecorder;
-
-            mediaRecorder.ondataavailable = (event) => {
-                if (event.data && event.data.size > 0) {
-                    audioChunksRef.current.push(event.data);
-                }
-            };
-
-            mediaRecorder.start(250);
-            setIsRecording(true);
-            setRecordingTime(0);
-
-            timerRef.current = setInterval(() => {
-                setRecordingTime(t => t + 1);
-            }, 1000);
-        } catch (err) {
-            console.error('Failed to start recording:', err);
-            showToast('Microphone access is required to record voice notes.', 'error');
-        }
-    };
-
-    const cancelRecording = () => {
-        if (timerRef.current) clearInterval(timerRef.current);
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-            mediaRecorderRef.current.stop();
-        }
-        if (mediaRecorderRef.current && mediaRecorderRef.current.stream) {
-            mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-        }
-        setIsRecording(false);
-        setRecordingTime(0);
-        audioChunksRef.current = [];
-    };
-
-    const stopAndSendRecording = () => {
-        if (!selectedConvId) return;
-
-        if (timerRef.current) clearInterval(timerRef.current);
-
-        if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') {
-            return;
-        }
-
-        mediaRecorderRef.current.onstop = async () => {
-            try {
-                const mimeType = mediaRecorderRef.current.mimeType || 'audio/webm';
-                const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
-                const extension = mimeType.includes('ogg') ? 'ogg' : 'webm';
-                const file = new File([audioBlob], `voice_note_${Date.now()}.${extension}`, { type: mimeType });
-
-                setSending(true);
-                await sendChatMedia(selectedConvId, file, '');
-                showToast('Voice note sent!');
-            } catch (err) {
-                showToast(err.message || 'Failed to send voice note', 'error');
-            } finally {
-                setSending(false);
-                setIsRecording(false);
-                setRecordingTime(0);
-                audioChunksRef.current = [];
-            }
-        };
-
-        mediaRecorderRef.current.stop();
-        if (mediaRecorderRef.current.stream) {
-            mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-        }
-    };
-
-    useEffect(() => {
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-        };
-    }, []);
-
     // New Chat modal state
     const [showNewChat, setShowNewChat] = useState(false);
     const [newChatPhone, setNewChatPhone] = useState('');
@@ -1212,82 +1110,44 @@ export default function WhatsAppChat() {
                                 </div>
                             )}
                             <div className="chat-composer">
-                                {isRecording ? (
-                                    <div className="chat-recording-bar">
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                                            <span className="blink-dot" style={{
-                                                width: '10px', height: '10px', borderRadius: '50%',
-                                                background: '#ef4444', display: 'inline-block'
-                                            }} />
-                                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>Recording Voice Note...</span>
-                                            <span style={{ fontSize: '14px', fontFamily: 'monospace', marginLeft: 'auto', color: 'var(--text-secondary)' }}>
-                                                {formatDuration(recordingTime)}
-                                            </span>
-                                        </div>
-                                        <button onClick={cancelRecording} className="btn-icon" style={{ color: 'var(--text-secondary)', padding: '6px' }} title="Cancel">
-                                            <Icon name="x" size={20} />
-                                        </button>
-                                        <button onClick={stopAndSendRecording} style={{
-                                            width: '32px', height: '32px', borderRadius: '50%',
-                                            background: '#25d366', color: '#fff', border: 'none', cursor: 'pointer',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                        }} title="Send Voice Note">
-                                            <Icon name="check" size={16} />
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <>
-                                        <button
-                                            className="chat-composer-icon"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            disabled={!isWindowOpen || sending}
-                                            title="Attach file"
-                                        >
-                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
-                                            </svg>
-                                        </button>
-                                        <input
-                                            type="file"
-                                            accept="image/*,application/pdf"
-                                            ref={fileInputRef}
-                                            onChange={handleFileChange}
-                                            style={{ display: 'none' }}
-                                        />
-                                        <textarea
-                                            className="chat-composer-input"
-                                            value={messageText}
-                                            onInput={handleMessageInput}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Escape') { setShowQuickReplyPopup(false); return; }
-                                                handleKeyDown(e);
-                                            }}
-                                            placeholder={isWindowOpen ? (selectedFile ? "Add a caption..." : "Type / for quick replies...") : "Window expired \u2014 use template"}
-                                            disabled={!isWindowOpen || sending}
-                                            rows={1}
-                                        />
+                                <button
+                                    className="chat-composer-icon"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={!isWindowOpen || sending}
+                                    title="Attach file"
+                                >
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                                    </svg>
+                                </button>
+                                <input
+                                    type="file"
+                                    accept="image/*,application/pdf"
+                                    ref={fileInputRef}
+                                    onChange={handleFileChange}
+                                    style={{ display: 'none' }}
+                                />
+                                <textarea
+                                    className="chat-composer-input"
+                                    value={messageText}
+                                    onInput={handleMessageInput}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape') { setShowQuickReplyPopup(false); return; }
+                                        handleKeyDown(e);
+                                    }}
+                                    placeholder={isWindowOpen ? (selectedFile ? "Add a caption..." : "Type / for quick replies...") : "Window expired \u2014 use template"}
+                                    disabled={!isWindowOpen || sending}
+                                    rows={1}
+                                />
 
-                                        {(!messageText.trim() && !selectedFile) ? (
-                                            <button
-                                                className="chat-composer-send is-muted"
-                                                onClick={startRecording}
-                                                disabled={!isWindowOpen || sending}
-                                                title="Record Voice Note"
-                                            >
-                                                <Icon name="mic" size={20} />
-                                            </button>
-                                        ) : (
-                                            <button
-                                                className="chat-composer-send"
-                                                onClick={handleSend}
-                                                disabled={sending || !isWindowOpen}
-                                                title="Send Message"
-                                            >
-                                                <Icon name="send" size={20} />
-                                            </button>
-                                        )}
-                                    </>
-                                )}
+                                <button
+                                    className="chat-composer-send"
+                                    onClick={handleSend}
+                                    disabled={sending || !isWindowOpen || (!messageText.trim() && !selectedFile)}
+                                    title="Send Message"
+                                >
+                                    <Icon name="send" size={20} />
+                                </button>
                             </div>
                         </>
                     )}

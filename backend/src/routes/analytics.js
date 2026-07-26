@@ -4,8 +4,11 @@ import Order from '../models/Order.js';
 import WhatsAppCampaign from '../models/WhatsAppCampaign.js';
 import WhatsAppConversation from '../models/WhatsAppConversation.js';
 import WhatsAppChatMessage from '../models/WhatsAppChatMessage.js';
+import { auth } from '../middleware/auth.js';
 
 const router = Router();
+
+router.use(auth);
 
 async function getDashboardData(req, res) {
     try {

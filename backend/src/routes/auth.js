@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { auth, generateToken } from '../middleware/auth.js';
+import { auth, authIsConfigured, generateToken } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -25,6 +25,10 @@ router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
         if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
+
+        if (!authIsConfigured()) {
+            return res.status(503).json({ error: 'Server authentication is not configured. Set JWT_SECRET.' });
+        }
 
         const cleanEmail = String(email || '').trim().toLowerCase();
         const cleanPass = String(password || '').trim();

@@ -5,6 +5,7 @@ import path from 'path';
 import { sendTextMessage, sendMediaMessage, sendTemplateMessage, normalizePhone, getTemplateDefinition, uploadMediaForMessage } from '../services/whatsapp.js';
 import { emitToTenant } from '../services/websocket.js';
 import { checkWhatsAppEnabled } from '../middleware/limits.js';
+import { auth } from '../middleware/auth.js';
 import WhatsAppConversation from '../models/WhatsAppConversation.js';
 import WhatsAppChatMessage from '../models/WhatsAppChatMessage.js';
 import Contact from '../models/Contact.js';
@@ -14,6 +15,15 @@ import Order from '../models/Order.js';
 import { getUploadsDir } from '../utils/uploads.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+const AUDIO_FILE_EXTENSIONS = /\.(ogg|opus|mp3|m4a|aac|wav|amr|weba)$/i;
+
+// Sending audio is not a supported outbound message type. `.webm` is deliberately
+// not matched by extension because it is also a legitimate video container; an
+// audio-only WebM still carries an audio/* mimetype and is caught by that check.
+export function isAudioUpload(mimeType = '', fileName = '') {
+    return String(mimeType).toLowerCase().startsWith('audio/') || AUDIO_FILE_EXTENSIONS.test(String(fileName));
+}
 
 const router = Router();
 const allowedConversationFilters = new Set(['all', 'unread', 'paid', 'unpaid_orders', 'abandoned_carts', 'needs_human']);
@@ -189,6 +199,10 @@ async function sendFeedbackRequest(conversation, req) {
     return true;
 }
 
+// Applied explicitly rather than relying on req.user being populated by the
+// '/api/v1/whatsapp' router that happens to be mounted ahead of this one — that
+// ordering fails closed if changed, but it is not obvious from this file.
+router.use(auth);
 router.use((req, res, next) => {
     if (!req.user || req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Admin access required' });
@@ -449,7 +463,18 @@ router.post('/conversations/:id/send', async (req, res) => {
 router.post('/conversations/:id/send-media', upload.single('media'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'No media file provided' });
-        
+
+        const uploadMime = req.file.mimetype;
+        const uploadName = req.file.originalname;
+        const uploadBuffer = req.file.buffer;
+
+        // Outbound audio is not supported. Checked here as well as in the composer
+        // so a hand-picked file cannot bypass the UI. Inbound voice notes from
+        // customers are still received and playable.
+        if (isAudioUpload(uploadMime, uploadName)) {
+            return res.status(400).json({ error: 'Sending audio messages is not supported.' });
+        }
+
         const conversation = await WhatsAppConversation.findOne({ _id: req.params.id, tenant_id: req.tenantId });
         if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
 
@@ -459,33 +484,12 @@ router.post('/conversations/:id/send-media', upload.single('media'), async (req,
             return res.status(400).json({ error: '24-hour service window has expired. You can only send template messages.' });
         }
 
-        let uploadMime = req.file.mimetype;
-        let uploadName = req.file.originalname;
-        let uploadBuffer = req.file.buffer;
-
-        if (uploadMime.includes('webm') || uploadName.endsWith('.webm')) {
-            try {
-                const { transcodeWebmToOgg } = await import('../services/transcoder.js');
-                uploadBuffer = await transcodeWebmToOgg(req.file.buffer);
-                uploadMime = 'audio/ogg';
-                uploadName = uploadName.replace(/\.webm$/, '.ogg');
-                req.file.mimetype = 'audio/ogg';
-                req.file.originalname = uploadName;
-                req.file.buffer = uploadBuffer;
-            } catch (transcodeErr) {
-                console.error('[Transcoder] WebM to OGG transcoding failed:', transcodeErr.message);
-                return res.status(400).json({ error: 'Failed to process voice note audio format: ' + transcodeErr.message });
-            }
-        }
-
         const metaMediaId = await uploadMediaForMessage(uploadBuffer, uploadMime, uploadName, req.tenant);
-        
+
         const isImage = req.file.mimetype.startsWith('image/');
-        const isAudio = req.file.mimetype.startsWith('audio/');
         const isVideo = req.file.mimetype.startsWith('video/');
         let mediaType = 'document';
         if (isImage) mediaType = 'image';
-        else if (isAudio) mediaType = 'audio';
         else if (isVideo) mediaType = 'video';
         
         const result = await sendMediaMessage(conversation.phone, mediaType, { id: metaMediaId }, req.body.caption || '', req.tenant);
@@ -512,7 +516,6 @@ router.post('/conversations/:id/send-media', upload.single('media'), async (req,
 
         let preview = `📎 Document`;
         if (isImage) preview = `📷 Image`;
-        else if (isAudio) preview = `🎤 Voice Note`;
         else if (isVideo) preview = `🎥 Video`;
 
         conversation.last_message_text = req.body.caption || preview;

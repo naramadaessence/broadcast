@@ -8,8 +8,12 @@ import {
     scoreTextMatch,
 } from '../services/smartResponder.js';
 import { embeddingForTenant } from '../config/embeddingConfig.js';
+import { auth } from '../middleware/auth.js';
 
 const router = Router();
+
+router.use(auth);
+
 const MATCH_THRESHOLD = 0.45;
 
 function tenantIdFromRequest(req) {

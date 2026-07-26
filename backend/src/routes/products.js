@@ -8,6 +8,7 @@ import { embeddingForTenant } from '../config/embeddingConfig.js';
 import { getUploadsDir } from '../utils/uploads.js';
 import { syncProductToMeta, deleteProductFromMeta } from '../services/metaCatalogSync.js';
 import Setting from '../models/Setting.js';
+import { auth } from '../middleware/auth.js';
 import Image from '../models/Image.js';
 import {
     parseMetaCataloguePrice,
@@ -17,6 +18,11 @@ import {
 export { parseMetaCataloguePrice } from '../utils/productCatalogue.js';
 
 const router = express.Router();
+
+// Catalogue management is operator-only; customer-facing product data is served
+// through the WhatsApp flows, not this router.
+router.use(auth);
+
 const PRODUCT_UPLOAD_FIELD = 'images';
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const ALLOWED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);

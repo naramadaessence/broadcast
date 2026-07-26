@@ -85,7 +85,10 @@ test('smart responder uses a writable Transformers cache on serverless deploys',
   assert.match(responderSource, /import\s+fs\s+from\s+['"]node:fs['"]/);
   assert.match(responderSource, /import\s+os\s+from\s+['"]node:os['"]/);
   assert.match(responderSource, /import\s+path\s+from\s+['"]node:path['"]/);
-  assert.match(responderSource, /import\s+\{\s*env,\s*pipeline\s*\}\s+from\s+['"]@huggingface\/transformers['"]/);
+  // Imported lazily, not statically: the native binaries must not initialise on
+  // boot, and the package is optional so it may be absent entirely on hosts that
+  // installed with --omit=optional.
+  assert.match(responderSource, /await import\(\s*['"]@huggingface\/transformers['"]\s*\)/);
   assert.match(responderSource, /process\.env\.TRANSFORMERS_CACHE_DIR\s*\|\|\s*path\.join\(os\.tmpdir\(\),\s*['"]narmada-transformers-cache['"]\)/);
   assert.match(responderSource, /env\.cacheDir\s*=\s*TRANSFORMERS_CACHE_DIR/);
   assert.match(responderSource, /fs\.mkdirSync\(TRANSFORMERS_CACHE_DIR,\s*\{\s*recursive:\s*true\s*\}\)/);
@@ -280,7 +283,12 @@ test('active source and product docs do not require an external AI provider', ()
   }
 
   const backendPackage = JSON.parse(readRepoFile('backend/package.json'));
-  assert.equal(backendPackage.dependencies['@huggingface/transformers'], '^4.2.0');
+  // Embeddings must stay local rather than call a paid external API. Declaring
+  // the package optional still satisfies that — constrained hosts omit it and
+  // fall back to local lexical scoring — so accept either declaration site.
+  const transformersRange = backendPackage.dependencies?.['@huggingface/transformers']
+    ?? backendPackage.optionalDependencies?.['@huggingface/transformers'];
+  assert.equal(transformersRange, '^4.2.0');
 });
 
 test('Razorpay webhook signatures require a valid HMAC over the raw body', async () => {
@@ -293,6 +301,104 @@ test('Razorpay webhook signatures require a valid HMAC over the raw body', async
   assert.equal(verifyRazorpayWebhookSignature(rawBody, 'bad-signature', secret), false);
   assert.equal(verifyRazorpayWebhookSignature(rawBody, validSignature, ''), false);
   assert.equal(verifyRazorpayWebhookSignature('', validSignature, secret), false);
+});
+
+test('production refuses to mint tokens without a real JWT_SECRET', () => {
+  const configSource = readRepoFile('backend/src/config.js');
+  const authSource = readRepoFile('backend/src/middleware/auth.js');
+
+  // No usable secret may be baked into the source.
+  assert.doesNotMatch(configSource, /return\s+secret\s*\|\|\s*['"]narmada-broadcast/);
+  assert.match(configSource, /'narmada-broadcast-production-fallback-secret'/); // only as a rejected value
+  assert.match(configSource, /MIN_JWT_SECRET_LENGTH/);
+
+  // Production resolves to null rather than throwing, so the process still binds
+  // its port instead of 503-ing with no logs.
+  assert.match(configSource, /NODE_ENV === 'production'[\s\S]{0,400}?return null/);
+
+  // And the guards refuse rather than treating a missing key as a pass.
+  assert.match(authSource, /export const authIsConfigured/);
+  assert.match(authSource, /if \(!authIsConfigured\(\)\) return res\.status\(503\)/);
+  assert.match(authSource, /refusing to issue a token/);
+  assert.match(readRepoFile('backend/src/routes/auth.js'), /authIsConfigured\(\)[\s\S]{0,200}?503/);
+});
+
+test('every operator data router requires authentication', () => {
+  // These routers read or mutate tenant business data. loadSettings only sets
+  // req.tenant, so without an explicit auth guard they answer anonymous callers.
+  for (const file of [
+    'admin.js',
+    'analytics.js',
+    'contacts.js',
+    'knowledge-base.js',
+    'orders.js',
+    'products.js',
+    'whatsapp.js',
+    'whatsapp-chat.js',
+  ]) {
+    const source = readRepoFile(`backend/src/routes/${file}`);
+    assert.match(
+      source,
+      /import\s*\{[^}]*\bauth\b[^}]*\}\s*from\s*['"]\.\.\/middleware\/auth\.js['"]/,
+      `${file} should import the auth middleware`
+    );
+    assert.match(source, /router\.use\(auth\)/, `${file} should apply router.use(auth)`);
+  }
+
+  // The super-admin router additionally checks the role.
+  assert.match(readRepoFile('backend/src/routes/admin.js'), /router\.use\(adminOnly\)/);
+
+  // Order data is the most sensitive surface: it must be gated before the
+  // handlers, not per-route, so a newly added route cannot forget the guard.
+  const ordersSource = readRepoFile('backend/src/routes/orders.js');
+  assert.ok(
+    ordersSource.indexOf('router.use(auth)') < ordersSource.indexOf("router.get('/export'"),
+    'orders auth guard must precede the PII export route'
+  );
+
+  // Genuinely public surfaces stay public.
+  for (const file of ['webhook.js', 'checkout.js']) {
+    assert.doesNotMatch(
+      readRepoFile(`backend/src/routes/${file}`),
+      /router\.use\(auth\)/,
+      `${file} is customer-facing and must not require an operator token`
+    );
+  }
+});
+
+test('sending audio messages is not offered in the composer or accepted by the API', async () => {
+  const { isAudioUpload } = await importFromBackend('src/routes/whatsapp-chat.js');
+  const chatComponentSource = readRepoFile('frontend/src/components/WhatsAppChat.jsx');
+  const chatRouteSource = readRepoFile('backend/src/routes/whatsapp-chat.js');
+
+  assert.equal(isAudioUpload('audio/ogg', 'voice.ogg'), true);
+  assert.equal(isAudioUpload('audio/webm', 'clip.webm'), true);
+  assert.equal(isAudioUpload('application/octet-stream', 'note.mp3'), true);
+  // .webm is also a video container, so it must not be rejected on extension alone.
+  assert.equal(isAudioUpload('video/webm', 'clip.webm'), false);
+  assert.equal(isAudioUpload('image/png', 'photo.png'), false);
+  assert.equal(isAudioUpload('application/pdf', 'invoice.pdf'), false);
+
+  assert.match(chatRouteSource, /Sending audio messages is not supported/);
+
+  // Rejected before any database work. Scoped to the send-media handler, since
+  // this router looks a conversation up in nine different routes.
+  const handlerStart = chatRouteSource.indexOf("router.post('/conversations/:id/send-media'");
+  assert.ok(handlerStart > 0, 'send-media route should exist');
+  const nextRoute = chatRouteSource.indexOf('\nrouter.', handlerStart + 1);
+  const handler = chatRouteSource.slice(handlerStart, nextRoute > handlerStart ? nextRoute : undefined);
+
+  const rejectAt = handler.indexOf('isAudioUpload(');
+  const lookupAt = handler.indexOf('WhatsAppConversation.findOne(');
+  assert.ok(rejectAt > -1, 'send-media should call isAudioUpload');
+  assert.ok(lookupAt > -1, 'send-media should look up the conversation');
+  assert.ok(rejectAt < lookupAt, 'audio uploads should be rejected before the conversation lookup');
+
+  // No recorder in the composer, and ffmpeg transcoding is gone entirely.
+  assert.doesNotMatch(chatComponentSource, /MediaRecorder|getUserMedia|startRecording|isRecording/);
+  assert.doesNotMatch(chatRouteSource, /transcodeWebmToOgg|transcoder/);
+  // Inbound voice notes stay playable.
+  assert.match(chatComponentSource, /<audio controls/);
 });
 
 test('product image uploads only accept image file types', () => {
@@ -458,7 +564,9 @@ test('Chat Inbox has a polling fallback when Vercel sockets are unavailable', ()
   assert.match(chatComponentSource, /setInterval\(refreshChatInbox,\s*CHAT_INBOX_REFRESH_MS\)/);
   assert.match(chatComponentSource, /document\.addEventListener\('visibilitychange'/);
   assert.match(chatComponentSource, /window\.addEventListener\('focus'/);
-  assert.match(chatComponentSource, /fetchChatMessagesRef\.current\(currentConversationId\)/);
+  // Tolerate extra arguments — the polling call now passes { isPolling: true } so
+  // that loading older messages survives a refresh cycle.
+  assert.match(chatComponentSource, /fetchChatMessagesRef\.current\(currentConversationId\b/);
   assert.doesNotMatch(chatComponentSource, /Polling removed in favor of WebSockets managed in store\.js/);
 });
 

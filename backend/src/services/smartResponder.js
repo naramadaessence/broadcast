@@ -13,7 +13,15 @@ const TRANSFORMERS_CACHE_DIR = process.env.TRANSFORMERS_CACHE_DIR || path.join(o
 const extractors = new Map();
 let transformersModule = null;
 
+// Local embeddings need ~250MB of native binaries plus a ~100MB model download,
+// which shared hosting often cannot afford. Setting this lets a constrained host
+// skip them outright; matching falls back to lexical scoring, same as when the
+// optional @huggingface/transformers dependency is not installed at all.
+const LOCAL_EMBEDDINGS_DISABLED = /^(1|true|yes)$/i.test(process.env.DISABLE_LOCAL_EMBEDDINGS || '');
+
 async function getTransformers() {
+    if (LOCAL_EMBEDDINGS_DISABLED) return null;
+
     if (!transformersModule) {
         try {
             fs.mkdirSync(TRANSFORMERS_CACHE_DIR, { recursive: true });
