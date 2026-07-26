@@ -1,6 +1,12 @@
 node_modules/
 .env
 .DS_Store
-dist/
+# dist/ is committed on purpose. Hostinger deploys a ZIP of this repository with
+# its root directory set to backend/, so nothing on the host ever runs Vite. The
+# built UI has to be in the archive or Express serves API JSON at / instead of the
+# dashboard. Rebuild with `npm run build:frontend` from the repo root and commit
+# the result whenever frontend/src changes. This negation overrides the parent
+# .gitignore's dist/ rule.
+!dist/
 coverage/
 .vercel
