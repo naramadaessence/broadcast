@@ -335,7 +335,7 @@ router.put('/:id', async (req, res) => {
             inventory_quantity: quantity != null ? Number(quantity) : null,
             inventory_policy: allow_backorder ? 'continue' : 'deny',
         };
-        if (vector.length > 0) updateData.product_vector = vector;
+        if (vector && vector.length > 0) updateData.product_vector = vector;
         if (embeddingModel) updateData.embedding_model = embeddingModel;
 
         const product = await Product.findByIdAndUpdate(id, updateData, { new: true });
