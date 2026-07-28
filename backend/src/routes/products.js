@@ -299,7 +299,7 @@ router.post('/', async (req, res) => {
         res.status(201).json({ message: 'Product added successfully!', id: product._id });
     } catch (error) {
         console.error('[Products] Failed to add product:', error);
-        res.status(500).json({ error: 'Failed to add product' });
+        res.status(500).json({ error: error.message || 'Failed to add product' });
     }
 });
 
@@ -348,7 +348,7 @@ router.put('/:id', async (req, res) => {
         res.json({ message: 'Product updated successfully!' });
     } catch (error) {
         console.error('[Products] Failed to update product:', error);
-        res.status(500).json({ error: 'Failed to update product' });
+        res.status(500).json({ error: error.message || 'Failed to update product' });
     }
 });
 
