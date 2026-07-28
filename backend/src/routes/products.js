@@ -19,6 +19,22 @@ export { parseMetaCataloguePrice } from '../utils/productCatalogue.js';
 
 const router = express.Router();
 
+// Public route to serve images (must be before auth middleware)
+// Used by WhatsApp Catalog and the admin frontend preview
+router.get('/images/:filename', async (req, res) => {
+    try {
+        const image = await Image.findOne({ filename: req.params.filename });
+        if (!image) return res.status(404).send('Image not found');
+        
+        res.set('Content-Type', image.contentType);
+        // Cache aggressively since these are static product images
+        res.set('Cache-Control', 'public, max-age=31536000');
+        res.send(image.data);
+    } catch (error) {
+        res.status(500).send('Error serving image');
+    }
+});
+
 // Catalogue management is operator-only; customer-facing product data is served
 // through the WhatsApp flows, not this router.
 router.use(auth);
@@ -116,20 +132,6 @@ router.post('/upload-image', runUpload(upload.single('image')), async (req, res)
     } catch (error) {
         console.error('Single image upload error:', error);
         res.status(500).json({ error: 'Failed to upload image' });
-    }
-});
-
-router.get('/images/:filename', async (req, res) => {
-    try {
-        const image = await Image.findOne({ filename: req.params.filename });
-        if (!image) return res.status(404).send('Image not found');
-        
-        res.set('Content-Type', image.contentType);
-        // Cache aggressively since these are static product images
-        res.set('Cache-Control', 'public, max-age=31536000');
-        res.send(image.data);
-    } catch (error) {
-        res.status(500).send('Error serving image');
     }
 });
 
