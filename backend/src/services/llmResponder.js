@@ -201,6 +201,17 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
                         )
                     );
                 }
+                
+                // Final fallback: check if the LLM's conversational text contains the full DB product name
+                if (!matchedDbProduct && cleanText) {
+                    const sortedProducts = [...products].sort((a, b) => (b.name || '').length - (a.name || '').length);
+                    for (const p of sortedProducts) {
+                        if (p.name && p.name.length > 3 && cleanText.toLowerCase().includes(p.name.toLowerCase().trim())) {
+                            matchedDbProduct = p;
+                            break;
+                        }
+                    }
+                }
             }
 
             const productData = matchedDbProduct ? {
