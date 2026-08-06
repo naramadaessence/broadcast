@@ -110,12 +110,26 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
 
         messages.push({ role: "user", content: messageBody });
 
-        const response = await openai.chat.completions.create({
-            model: "deepseek-chat",
-            messages: messages,
-            max_tokens: 400,
-            temperature: 0.2, // Low temp for factual accuracy
-        });
+        let response = null;
+        let retries = 3;
+        let lastError = null;
+
+        while (retries > 0) {
+            try {
+                response = await openai.chat.completions.create({
+                    model: "deepseek-chat",
+                    messages: messages,
+                    max_tokens: 400,
+                    temperature: 0.2, // Low temp for factual accuracy
+                }, { timeout: 8000 }); // 8 second timeout per attempt
+                break;
+            } catch (err) {
+                lastError = err;
+                retries--;
+                if (retries === 0) throw lastError;
+                await new Promise(r => setTimeout(r, 1000)); // wait 1s before retry
+            }
+        }
 
         let replyText = response.choices[0]?.message?.content?.trim();
         
@@ -212,6 +226,12 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
 
     } catch (error) {
         console.error('[LLMResponder] DeepSeek API Error:', error);
-        return null; // Fallback to local vector retrieval
+        return {
+            type: 'faq',
+            text: "I'm currently experiencing high traffic and cannot process your request right now. Please try again in a few minutes. 🙏",
+            confidence: 'high',
+            band: 'high',
+            _source: 'deepseek_llm_error'
+        };
     }
 }
