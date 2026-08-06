@@ -251,7 +251,7 @@ export async function handleSmartReply(tenantId, messageBody, chatHistory = [], 
     // Intercept simple greetings to trigger the welcome menu flow
     const lowerBody = messageBody.trim().toLowerCase();
     const isGreeting = ['hi', 'hello', 'hey', 'hii', 'hiii', 'namaste', 'kem cho', 'kem cho?', 'menu'].includes(lowerBody);
-    if (isGreeting && (!chatHistory || chatHistory.length === 0)) {
+    if (isGreeting) {
         return {
             type: 'welcome_menu',
             band: 'high'
