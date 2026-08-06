@@ -744,6 +744,8 @@ router.post('/', async (req, res) => {
                                         imageUrl = null;
                                     }
 
+                                    let sentSuccessfully = false;
+
                                     if (setting.whatsapp_catalog_id && sku) {
                                         const interactivePayload = {
                                             type: "product",
@@ -754,14 +756,28 @@ router.post('/', async (req, res) => {
                                             }
                                         };
                                         const { sendInteractiveMessage } = await import('../services/whatsapp.js');
-                                        result = await sendInteractiveMessage(fromPhone, interactivePayload, setting);
-                                        textToSave = messageToSend || fallbackCaption;
-                                        typeToSave = 'interactive';
-                                    } else if (imageUrl) {
-                                        result = await sendMediaMessage(fromPhone, 'image', { link: imageUrl }, messageToSend, setting);
-                                        textToSave = messageToSend;
-                                        typeToSave = 'image';
-                                    } else {
+                                        try {
+                                            result = await sendInteractiveMessage(fromPhone, interactivePayload, setting);
+                                            textToSave = messageToSend || fallbackCaption;
+                                            typeToSave = 'interactive';
+                                            sentSuccessfully = true;
+                                        } catch (err) {
+                                            console.warn(`[Webhook] Catalog message failed for SKU ${sku}, falling back to media/text. Error:`, err.message);
+                                        }
+                                    }
+                                    
+                                    if (!sentSuccessfully && imageUrl) {
+                                        try {
+                                            result = await sendMediaMessage(fromPhone, 'image', { link: imageUrl }, messageToSend, setting);
+                                            textToSave = messageToSend;
+                                            typeToSave = 'image';
+                                            sentSuccessfully = true;
+                                        } catch (err) {
+                                            console.warn(`[Webhook] Media message failed for URL ${imageUrl}, falling back to text. Error:`, err.message);
+                                        }
+                                    }
+                                    
+                                    if (!sentSuccessfully) {
                                         result = await sendTextMessage(fromPhone, messageToSend, setting);
                                         textToSave = messageToSend;
                                         typeToSave = 'text';
