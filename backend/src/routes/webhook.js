@@ -73,6 +73,7 @@ router.post('/', async (req, res) => {
                         let bodyText = '[Unsupported Media]';
                         let mediaId = null;
                         let mediaMimeType = null;
+                        let payloadId = null;
                         
                         let parsedOrderItems = null;
                         let orderTotalAmount = 0;
@@ -101,7 +102,7 @@ router.post('/', async (req, res) => {
                         } else if (msg.type === 'interactive') {
                             if (msg.interactive?.type === 'button_reply') {
                                 bodyText = msg.interactive?.button_reply?.title || '[Button Reply]';
-                                const payloadId = msg.interactive?.button_reply?.id || '';
+                                payloadId = msg.interactive?.button_reply?.id || '';
                                 
                                 // --- Detect Cancel Order Button ---
                                 if (payloadId.startsWith('cancel_order_')) {
@@ -109,6 +110,7 @@ router.post('/', async (req, res) => {
                                 }
                             } else if (msg.interactive?.type === 'list_reply') {
                                 bodyText = msg.interactive?.list_reply?.title || '[List Reply]';
+                                payloadId = msg.interactive?.list_reply?.id || '';
                             }
                         } else if (msg.type === 'order') {
                             const { default: Product } = await import('../models/Product.js');
@@ -519,6 +521,76 @@ router.post('/', async (req, res) => {
                             await conversation.save();
                         }
 
+                        // --- Welcome Flow Logic ---
+                        if (botState.welcome_flow?.status) {
+                            try {
+                                const { handleWelcomeFlow } = await import('../services/welcomeFlow.js');
+                                const flowResult = await handleWelcomeFlow(tenantId, fromPhone, conversation, msg.type, bodyText, payloadId, setting);
+                                
+                                if (flowResult) {
+                                    if (flowResult.action === 'handled' || flowResult.action === 'handled_with_handoff') {
+                                        if (flowResult.result && flowResult.result.messageId) {
+                                            await WhatsAppChatMessage.create({
+                                                tenant_id: tenantId,
+                                                conversation_id: conversation._id,
+                                                direction: 'outbound',
+                                                message_type: 'text',
+                                                body: flowResult.text,
+                                                provider_message_id: flowResult.result.messageId,
+                                                status: 'sent'
+                                            });
+                                            conversation.last_message_text = flowResult.text.substring(0, 100);
+                                            conversation.last_message_at = new Date();
+                                            await conversation.save();
+                                            emitToTenant(tenantId, 'chat_updated', { type: 'new_message', conversationId: conversation._id.toString() });
+                                        }
+                                        
+                                        if (flowResult.action === 'handled_with_handoff') {
+                                            emitToTenant(tenantId, 'handoff_requested', {
+                                                conversationId: conversation._id.toString(),
+                                                reason: flowResult.reason,
+                                            });
+                                        }
+                                        continue;
+                                    } else if (flowResult.action === 'forward_to_llm') {
+                                        bodyText = flowResult.query;
+                                    } else if (flowResult.action === 'handoff') {
+                                        const handoffText = 'I have notified the store team. A person will join this chat shortly.';
+                                        conversation.needs_human = true;
+                                        conversation.bot_paused = true;
+                                        conversation.handoff_reason = flowResult.reason;
+                                        await conversation.save();
+                                        emitToTenant(tenantId, 'handoff_requested', {
+                                            conversationId: conversation._id.toString(),
+                                            reason: flowResult.reason,
+                                        });
+
+                                        const result = await sendTextMessage(fromPhone, handoffText, setting);
+                                        if (result && result.messageId) {
+                                            await WhatsAppChatMessage.create({
+                                                tenant_id: tenantId,
+                                                conversation_id: conversation._id,
+                                                direction: 'outbound',
+                                                message_type: 'text',
+                                                body: handoffText,
+                                                provider_message_id: result.messageId,
+                                                status: 'sent'
+                                            });
+                                            conversation.last_message_text = handoffText.substring(0, 100);
+                                            conversation.last_message_at = new Date();
+                                            await conversation.save();
+                                            emitToTenant(tenantId, 'chat_updated', { type: 'new_message', conversationId: conversation._id.toString() });
+                                        }
+                                        continue;
+                                    } else if (flowResult.action === 'ignore') {
+                                        continue;
+                                    }
+                                }
+                            } catch (flowErr) {
+                                console.error('[Webhook] Welcome flow error:', flowErr.message);
+                            }
+                        }
+
                         // --- AI Bot Smart Responder Logic ---
                         if (conversation.bot_paused) {
                             console.log(`[Webhook] Bot paused for conversation #${conversation._id}. Skipping automated reply.`);
@@ -799,6 +871,13 @@ router.post('/', async (req, res) => {
                                     result = await sendInteractiveMessage(fromPhone, interactivePayload, setting);
                                     textToSave = botReply.text || "Welcome! Please select your preferred language:";
                                     typeToSave = 'interactive';
+                                } else if (botReply.type === 'welcome_menu') {
+                                    interactionType = 'welcome_menu';
+                                    const { sendWelcomeMenu } = await import('../services/welcomeFlow.js');
+                                    const welcomeResult = await sendWelcomeMenu(fromPhone, setting, conversation);
+                                    result = welcomeResult.result;
+                                    textToSave = welcomeResult.text;
+                                    typeToSave = welcomeResult.type;
                                 } else if (botReply.type === 'catalog_message') {
                                     interactionType = 'catalog_message';
                                     const interactivePayload = {

@@ -141,21 +141,28 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
         let finalMessage = cleanText;
 
         try {
-            if (cleanText.startsWith('{') && cleanText.endsWith('}')) {
-                const parsed = JSON.parse(cleanText);
+            const firstBrace = cleanText.indexOf('{');
+            const lastBrace = cleanText.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonStr = cleanText.substring(firstBrace, lastBrace + 1);
+                const parsed = JSON.parse(jsonStr);
                 if (parsed.product && typeof parsed.product === 'object') {
                     parsedProduct = parsed.product;
                     finalMessage = parsed.message || parsed.text || parsed.answer || "";
-                } else if (parsed.text) {
-                    finalMessage = parsed.text;
-                } else if (parsed.answer) {
-                    finalMessage = parsed.answer;
-                } else if (parsed.message) {
-                    finalMessage = parsed.message;
+                } else if (parsed.text || parsed.answer || parsed.message) {
+                    finalMessage = parsed.text || parsed.answer || parsed.message;
                 }
             }
         } catch (e) {
             // Not JSON, inspect raw replyText
+        }
+
+        // Safety fallback: if finalMessage still looks like raw JSON string leaking to the user
+        if (!parsedProduct && finalMessage.includes('"message"')) {
+            const messageMatch = finalMessage.match(/"message"\s*:\s*"([^"]+)"/i);
+            if (messageMatch && messageMatch[1]) {
+                finalMessage = messageMatch[1];
+            }
         }
 
         if (!parsedProduct && products && products.length > 0) {
