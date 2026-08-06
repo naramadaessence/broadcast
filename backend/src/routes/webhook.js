@@ -815,6 +815,11 @@ router.post('/', async (req, res) => {
                                     if (typeof imageUrl === 'string' && (imageUrl.toLowerCase() === 'null' || imageUrl.toLowerCase() === 'n/a')) {
                                         imageUrl = null;
                                     }
+                                    if (imageUrl && imageUrl.startsWith('/')) {
+                                        const { default: config } = await import('../config.js');
+                                        const host = req.get('host') || config.appDomain;
+                                        imageUrl = `https://${host}${imageUrl}`;
+                                    }
 
                                     let sentSuccessfully = false;
 
