@@ -167,7 +167,7 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
 
         if (!parsedProduct && products && products.length > 0) {
             for (const p of products) {
-                if (p.image_url && cleanText.includes(p.image_url)) {
+                if (p.name && p.name.length > 3 && cleanText.toLowerCase().includes(p.name.toLowerCase())) {
                     parsedProduct = {
                         name: p.name,
                         sku: p.sku || '',
