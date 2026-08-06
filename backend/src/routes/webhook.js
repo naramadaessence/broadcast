@@ -735,8 +735,14 @@ router.post('/', async (req, res) => {
                                     
                                     const cleanText = stripImageUrlsFromText(botReply.text || botReply.message || "");
                                     const messageToSend = cleanText || fallbackCaption;
-                                    const sku = product.sku || '';
-                                    const imageUrl = product.image_url || product.image || botReply.image_url || null;
+                                    let sku = product.sku || '';
+                                    if (typeof sku === 'string' && (sku.toLowerCase() === 'null' || sku.toLowerCase() === 'n/a')) {
+                                        sku = '';
+                                    }
+                                    let imageUrl = product.image_url || product.image || botReply.image_url || null;
+                                    if (typeof imageUrl === 'string' && (imageUrl.toLowerCase() === 'null' || imageUrl.toLowerCase() === 'n/a')) {
+                                        imageUrl = null;
+                                    }
 
                                     if (setting.whatsapp_catalog_id && sku) {
                                         const interactivePayload = {
