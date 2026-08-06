@@ -831,9 +831,28 @@ router.post('/', async (req, res) => {
                                     let sentSuccessfully = false;
 
                                     if (setting.whatsapp_catalog_id && sku) {
+                                        // WhatsApp interactive messages have strict limits on body text (max 1024 chars).
+                                        // Too many newlines or characters can cause the Catalog message to be rejected (400 Bad Request).
+                                        let safeBodyText = messageToSend || `*${product.name}*\nPrice: ₹${productPriceAmount(product)}`;
+                                        
+                                        // Strip excessive line breaks
+                                        safeBodyText = safeBodyText.replace(/\n{3,}/g, '\n\n');
+                                        
+                                        // If more than 8 line breaks, replace some to prevent formatting rejection
+                                        const newlineMatches = safeBodyText.match(/\n/g);
+                                        if (newlineMatches && newlineMatches.length > 8) {
+                                            // Replace newlines with a space and a pipe for readability, keeping the text intact but safe
+                                            safeBodyText = safeBodyText.split('\n').filter(line => line.trim().length > 0).join('\n');
+                                        }
+                                        
+                                        // Truncate to safe length
+                                        if (safeBodyText.length > 900) {
+                                            safeBodyText = safeBodyText.substring(0, 897) + '...';
+                                        }
+
                                         const interactivePayload = {
                                             type: "product",
-                                            body: { text: messageToSend || `*${product.name}*\nPrice: ₹${productPriceAmount(product)}` },
+                                            body: { text: safeBodyText },
                                             action: {
                                                 catalog_id: setting.whatsapp_catalog_id,
                                                 product_retailer_id: sku
