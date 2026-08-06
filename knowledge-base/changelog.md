@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-06 — Fix DeepSeek API Timeouts
+**What**: Added a retry loop with exponential backoff and a fallback message for DeepSeek API timeouts in `llmResponder.js`.
+**Why**: DeepSeek API was frequently timing out under high load, causing the bot to silently fail and ignore user messages. The retry loop attempts the request up to 3 times, and if it still fails, it sends a polite fallback message to the user instead of ignoring them.
+**Files Changed**:
+- `backend/src/services/llmResponder.js`
+- `knowledge-base/changelog.md`
 ## 2026-07-25 — Fix Hostinger 503 Service Unavailable, Entry Point Resolution, Dual-Stack Listen, and Native Module Isolation
 **What**: Simplified `server.listen(port)` to support dual-stack IPv4/IPv6 `localhost` proxying on Hostinger containers, added static `frontend/dist` SPA fallback serving in `app.js`, created root/backend entry point proxies (`package.json`, `server.js`, `index.js`), and lazy-loaded `@huggingface/transformers` in `smartResponder.js`.
 **Why**: Hostinger Nginx proxy connects over `localhost` (`::1` or `127.0.0.1`). Restricting listen to `0.0.0.0` explicitly on certain Linux containers caused connection refused for `localhost` requests.
