@@ -61,12 +61,13 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 }
 
 export async function sendWelcomeMenu(phone, setting, conversation) {
-    const textBody = `👋 Welcome to ${setting.name || 'Narmada Essence'}!\nHow can we help you today?\n\n1. Product Information\n2. Price List\n3. Book a Free Demo\n4. Talk to Sales`;
+    const greetingText = `👋 Welcome to ${setting.name || 'Narmada Essence'}! 🌸 Thank you for contacting us. We offer premium fragrance solutions for homes, offices, hotels, restaurants, retail stores, and commercial spaces.\nHow can we help you today?`;
+    const textBody = `${greetingText}\n\n1. Product Information\n2. Price List\n3. Book a Free Demo\n4. Talk to Sales`;
     
     const interactivePayload = {
         type: "list",
         header: { type: "text", text: `Welcome to ${setting.name || 'Narmada Essence'}! 👋` },
-        body: { text: "How can we help you today?" },
+        body: { text: greetingText },
         footer: { text: "Select an option" },
         action: {
             button: "View Options",
