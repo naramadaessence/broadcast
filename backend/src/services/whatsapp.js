@@ -774,9 +774,32 @@ export async function deleteProductFromMeta(tenant, metaProductId) {
     }
 }
 
+export async function uploadMedia(imageBuffer, mimeType, tenant) {
+    const { token, phoneId } = getCredentials(tenant);
+    
+    const formData = new FormData();
+    formData.append('messaging_product', 'whatsapp');
+    
+    const blob = new Blob([imageBuffer], { type: mimeType || 'image/jpeg' });
+    formData.append('file', blob, 'image.jpg');
+
+    const response = await fetch(`${WHATSAPP_API_URL}/${phoneId}/media`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${token}`
+        },
+        body: formData
+    });
+    
+    const data = await response.json();
+    if (!response.ok || !data.id) throw new Error(formatMetaError(data, 'Failed to upload media direct'));
+    
+    return data.id;
+}
+
 export default {
     normalizePhone, sendTemplateMessage, sendTextMessage, sendMediaMessage, sendInteractiveMessage,
     getMediaUrl, sendBulkMessages, uploadMediaForTemplate, createTemplate,
     editTemplate, fetchTemplates, deleteTemplate, getTemplateDefinition,
-    syncProductToMeta, deleteProductFromMeta, startUploadSession, uploadChunkToMeta
+    syncProductToMeta, deleteProductFromMeta, startUploadSession, uploadChunkToMeta, uploadMedia
 };

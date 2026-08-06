@@ -857,7 +857,25 @@ router.post('/', async (req, res) => {
                                             typeToSave = 'image';
                                             sentSuccessfully = true;
                                         } catch (err) {
-                                            console.warn(`[Webhook] Media message failed for URL ${imageUrl}, falling back to text. Error:`, err.message);
+                                            console.warn(`[Webhook] Media message failed for URL ${imageUrl}. Attempting direct upload fallback... Error:`, err.message);
+                                            try {
+                                                const filename = imageUrl.split('/').pop();
+                                                const Image = (await import('../models/Image.js')).default;
+                                                const image = await Image.findOne({ filename });
+                                                if (image && image.data) {
+                                                    const { uploadMedia } = await import('../services/whatsapp.js');
+                                                    const mediaId = await uploadMedia(image.data, image.contentType, setting);
+                                                    result = await sendMediaMessage(fromPhone, 'image', { id: mediaId }, messageToSend, setting);
+                                                    textToSave = messageToSend;
+                                                    typeToSave = 'image';
+                                                    sentSuccessfully = true;
+                                                    console.log(`[Webhook] Successfully sent media using direct upload fallback for ${filename}`);
+                                                } else {
+                                                    console.warn(`[Webhook] Image ${filename} not found in DB for direct upload fallback.`);
+                                                }
+                                            } catch (uploadErr) {
+                                                console.warn(`[Webhook] Direct upload fallback also failed:`, uploadErr.message);
+                                            }
                                         }
                                     }
                                     
