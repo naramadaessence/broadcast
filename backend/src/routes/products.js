@@ -40,8 +40,8 @@ router.get('/images/:filename', async (req, res) => {
 router.use(auth);
 
 const PRODUCT_UPLOAD_FIELD = 'images';
-const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const ALLOWED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif']);
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif']);
 
 function isAllowedProductImage(file) {
     const ext = path.extname(file.originalname || '').toLowerCase();
