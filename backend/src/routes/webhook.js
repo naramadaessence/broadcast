@@ -815,10 +815,17 @@ router.post('/', async (req, res) => {
                                     if (typeof imageUrl === 'string' && (imageUrl.toLowerCase() === 'null' || imageUrl.toLowerCase() === 'n/a')) {
                                         imageUrl = null;
                                     }
-                                    if (imageUrl && imageUrl.startsWith('/')) {
-                                        const { default: config } = await import('../config.js');
-                                        const host = req.get('host') || config.appDomain;
-                                        imageUrl = `https://${host}${imageUrl}`;
+                                    if (imageUrl && !imageUrl.startsWith('http')) {
+                                        if (imageUrl.startsWith('/')) {
+                                            const { default: config } = await import('../config.js');
+                                            let host = req.headers['x-forwarded-host'] || req.get('host') || config.appDomain;
+                                            if (host.includes('localhost') && process.env.APP_DOMAIN) {
+                                                host = process.env.APP_DOMAIN;
+                                            }
+                                            imageUrl = `https://${host}${imageUrl}`;
+                                        } else {
+                                            imageUrl = `https://${imageUrl}`;
+                                        }
                                     }
 
                                     let sentSuccessfully = false;
