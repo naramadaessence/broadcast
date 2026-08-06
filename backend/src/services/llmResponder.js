@@ -194,12 +194,26 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
                 
                 // Fuzzy match fallback if exact match fails
                 if (!matchedDbProduct && parsedProduct.name) {
-                    matchedDbProduct = products.find(p => 
+                    const sortedForFuzzy = [...products].sort((a, b) => (b.name || '').length - (a.name || '').length);
+                    matchedDbProduct = sortedForFuzzy.find(p => 
                         p.name && (
                             p.name.toLowerCase().includes(parsedProduct.name.toLowerCase().trim()) || 
                             parsedProduct.name.toLowerCase().includes(p.name.toLowerCase().trim())
                         )
                     );
+                }
+                
+                // Token-based subset matching: handles dropped words in the middle (e.g. 'Cool Water Refill' vs 'Cool Water Premium Air Freshener Refill')
+                if (!matchedDbProduct && parsedProduct.name) {
+                    const parsedTokens = parsedProduct.name.toLowerCase().trim().split(/\s+/).filter(t => t.length > 2);
+                    if (parsedTokens.length > 0) {
+                        const sortedForFuzzy = [...products].sort((a, b) => (b.name || '').length - (a.name || '').length);
+                        matchedDbProduct = sortedForFuzzy.find(p => {
+                            if (!p.name) return false;
+                            const pTokens = p.name.toLowerCase().trim().split(/\s+/);
+                            return parsedTokens.every(token => pTokens.includes(token));
+                        });
+                    }
                 }
                 
                 // Final fallback: check if the LLM's conversational text contains the full DB product name
