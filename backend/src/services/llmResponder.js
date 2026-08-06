@@ -166,8 +166,9 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
         }
 
         if (!parsedProduct && products && products.length > 0) {
-            for (const p of products) {
-                if (p.name && p.name.length > 3 && cleanText.toLowerCase().includes(p.name.toLowerCase())) {
+            const sortedProducts = [...products].sort((a, b) => (b.name || '').length - (a.name || '').length);
+            for (const p of sortedProducts) {
+                if (p.name && p.name.length > 3 && cleanText.toLowerCase().includes(p.name.toLowerCase().trim())) {
                     parsedProduct = {
                         name: p.name,
                         sku: p.sku || '',
@@ -186,10 +187,20 @@ CRITICAL RULES FOR PRODUCTS AND IMAGES:
             let matchedDbProduct = null;
             if (products && products.length > 0) {
                 matchedDbProduct = products.find(p => 
-                    (parsedProduct.sku && p.sku && String(p.sku) === String(parsedProduct.sku)) ||
-                    (parsedProduct.name && p.name && p.name.toLowerCase() === parsedProduct.name.toLowerCase()) ||
+                    (parsedProduct.sku && p.sku && String(p.sku).trim() === String(parsedProduct.sku).trim()) ||
+                    (parsedProduct.name && p.name && p.name.toLowerCase().trim() === parsedProduct.name.toLowerCase().trim()) ||
                     (parsedProduct.image && p.image_url && p.image_url === parsedProduct.image)
                 );
+                
+                // Fuzzy match fallback if exact match fails
+                if (!matchedDbProduct && parsedProduct.name) {
+                    matchedDbProduct = products.find(p => 
+                        p.name && (
+                            p.name.toLowerCase().includes(parsedProduct.name.toLowerCase().trim()) || 
+                            parsedProduct.name.toLowerCase().includes(p.name.toLowerCase().trim())
+                        )
+                    );
+                }
             }
 
             const productData = matchedDbProduct ? {
