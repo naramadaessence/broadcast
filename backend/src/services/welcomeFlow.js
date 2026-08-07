@@ -52,13 +52,18 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             };
 
             if (products.length > 0) {
-                machineButtons = products.map(p => ({
-                    type: "reply",
-                    reply: {
-                        id: `machine_${p._id.toString()}`,
-                        title: shortenName(p.name)
-                    }
-                }));
+                let optionsText = "";
+                machineButtons = products.map((p, index) => {
+                    optionsText += `\n${index + 1}. *${p.name}*`;
+                    return {
+                        type: "reply",
+                        reply: {
+                            id: `machine_${p._id.toString()}`,
+                            title: shortenName(p.name)
+                        }
+                    };
+                });
+                bodyText += `\n${optionsText}`;
             } else {
                 machineButtons = [
                     { type: "reply", reply: { id: "machine_aromapro", title: "AromaPro" } },
@@ -95,11 +100,17 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
 
         let machineName = choice; // fallback
+        let productDetails = '';
         if (choice.startsWith('machine_') && choice !== 'machine_aromapro' && choice !== 'machine_scenttower') {
             const productId = choice.replace('machine_', '');
             try {
                 const product = await Product.findById(productId);
-                if (product) machineName = product.name;
+                if (product) {
+                    machineName = product.name;
+                    productDetails = `You selected: *${product.name}*\n`;
+                    if (product.description) productDetails += `${product.description}\n`;
+                    if (product.mrp && product.mrp > 0) productDetails += `Price: ₹${product.mrp}\n`;
+                }
             } catch (e) {
                 console.warn('Could not find product for machine choice:', productId);
             }
@@ -113,7 +124,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
         await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: state.space, machine: machineName });
 
-        const nextStepText = `Great choice! Would you like a free demo or to speak with our sales team?`;
+        const nextStepText = `${productDetails}\nGreat choice! Would you like a free demo or to speak with our sales team?`.trim();
         const interactivePayload = {
             type: "button",
             body: { text: nextStepText },
