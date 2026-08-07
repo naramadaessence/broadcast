@@ -3,24 +3,26 @@ import Product from '../models/Product.js';
 
 export async function handleWelcomeFlow(tenantId, phone, conversation, messageType, bodyText, payloadId, setting) {
     const state = conversation.bot_state?.welcome_flow || {};
-    
+
     // Process based on current state
     if (state.status === 'awaiting_space_choice') {
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
-        
+
         let spaceType = '';
         if (choice === 'space_office' || choice === '1' || choice.toLowerCase() === 'office') spaceType = 'Office';
         else if (choice === 'space_showroom' || choice === '2' || choice.toLowerCase() === 'showroom') spaceType = 'Showroom';
         else if (choice === 'space_home' || choice === '3' || choice.toLowerCase() === 'home') spaceType = 'Home';
-        
+
         if (spaceType) {
             let searchNames = [];
             if (spaceType === 'Office') searchNames = ["Premium Dispenser", "White Premium Dispenser", "Black Premium Dispenser"];
             else if (spaceType === 'Showroom') searchNames = ["Premium Remote Dispenser", "White Premium Automatic Dispenser", "White Premium Diffuser"];
             else if (spaceType === 'Home') searchNames = ["White Mini Premium Diffuser", "Black Mini Premium Diffuser"];
 
-            let products = await Product.find({ name: { $in: searchNames } }).limit(3);
-            
+            // Create case-insensitive regexes for the search names to handle casing or extra whitespace in the DB
+            let searchRegexes = searchNames.map(n => new RegExp(n.trim().replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'));
+            let products = await Product.find({ name: { $in: searchRegexes } }).limit(3);
+
             if (products.length === 0) {
                 // Fallback to searching by space name if exact matches aren't found
                 products = await Product.find({
@@ -34,10 +36,10 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             if (products.length === 0) {
                 products = await Product.find({}).limit(2);
             }
-            
+
             let machineButtons = [];
             let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
-            
+
             const shortenName = (name) => {
                 if (name === "White Premium Automatic Dispenser") return "White Auto Dispenser";
                 if (name === "White Mini Premium Diffuser") return "White Mini Diffuser";
@@ -51,9 +53,9 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
             if (products.length > 0) {
                 machineButtons = products.map(p => ({
-                    type: "reply", 
-                    reply: { 
-                        id: `machine_${p._id.toString()}`, 
+                    type: "reply",
+                    reply: {
+                        id: `machine_${p._id.toString()}`,
                         title: shortenName(p.name)
                     }
                 }));
@@ -63,21 +65,21 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                     { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower" } }
                 ];
             }
-            
+
             const interactivePayload = {
                 type: "button",
                 body: { text: bodyText },
                 action: { buttons: machineButtons }
             };
-            
+
             await updateWelcomeState(conversation, { status: 'awaiting_machine_choice', space: spaceType });
-            
+
             try {
                 await sendInteractiveMessage(phone, interactivePayload, setting);
             } catch (err) {
                 console.warn('[WelcomeFlow] Interactive button failed, falling back to text.', err.message);
                 let textFallback = `${bodyText}\n`;
-                machineButtons.forEach((b, i) => textFallback += `\n${i+1}. ${b.reply.title}`);
+                machineButtons.forEach((b, i) => textFallback += `\n${i + 1}. ${b.reply.title}`);
                 await sendTextMessage(phone, textFallback, setting);
             }
             return { action: 'handled', text: bodyText };
@@ -88,10 +90,10 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             return { action: 'fallback' };
         }
     }
-    
+
     if (state.status === 'awaiting_machine_choice') {
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
-        
+
         let machineName = choice; // fallback
         if (choice.startsWith('machine_') && choice !== 'machine_aromapro' && choice !== 'machine_scenttower') {
             const productId = choice.replace('machine_', '');
@@ -110,7 +112,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         }
 
         await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: state.space, machine: machineName });
-        
+
         const nextStepText = `Great choice! Would you like a free demo or to speak with our sales team?`;
         const interactivePayload = {
             type: "button",
@@ -122,7 +124,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                 ]
             }
         };
-        
+
         try {
             await sendInteractiveMessage(phone, interactivePayload, setting);
         } catch (err) {
@@ -134,7 +136,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
     if (state.status === 'awaiting_next_step') {
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
-        
+
         if (choice === 'welcome_demo' || choice === '1') {
             await updateWelcomeState(conversation, { status: 'awaiting_demo_name' });
             const result = await sendTextMessage(phone, "Great! Please share your name.", setting);
@@ -147,31 +149,31 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             return { action: 'fallback' };
         }
     }
-    
+
     if (state.status === 'awaiting_demo_name') {
         if (messageType !== 'text') return { action: 'ignore' }; // Wait for text
-        
+
         const name = bodyText.trim();
         await updateWelcomeState(conversation, { status: 'awaiting_demo_city', name: name });
         const text = `Thank you, ${name}. Please share your city.`;
         const result = await sendTextMessage(phone, text, setting);
         return { action: 'handled', result, text: text };
     }
-    
+
     if (state.status === 'awaiting_demo_city') {
         if (messageType !== 'text') return { action: 'ignore' };
-        
+
         const name = state.name;
         const city = bodyText.trim();
-        
+
         await clearWelcomeState(conversation);
-        
+
         // Mark for handoff
         conversation.needs_human = true;
         conversation.bot_paused = true;
         conversation.handoff_reason = `demo_requested_by_${name}_from_${city}_for_${state.machine || 'unknown_machine'}_in_${state.space || 'unknown_space'}`;
         await conversation.save();
-        
+
         const text = "Thanks! Our sales team will contact you shortly to schedule your free demo.";
         const result = await sendTextMessage(phone, text, setting);
         return { action: 'handled_with_handoff', result, text: text, reason: conversation.handoff_reason };
@@ -183,7 +185,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 export async function sendWelcomeMenu(phone, setting, conversation) {
     const greetingText = `👋 Welcome to Narmada Essence! 🌸 Thank you for contacting us. We offer premium fragrance solutions for homes, offices, hotels, restaurants, retail stores, and commercial spaces.\n\nWhere are you looking to install our fragrance machines?`;
     const textBody = `${greetingText}\n\n1. Office\n2. Showroom\n3. Home`;
-    
+
     const interactivePayload = {
         type: "list",
         header: { type: "text", text: "Welcome to Narmada Essence! 👋" },
@@ -203,9 +205,9 @@ export async function sendWelcomeMenu(phone, setting, conversation) {
             ]
         }
     };
-    
+
     await updateWelcomeState(conversation, { status: 'awaiting_space_choice' });
-    
+
     try {
         const result = await sendInteractiveMessage(phone, interactivePayload, setting);
         return { result, text: textBody, type: 'interactive' };
