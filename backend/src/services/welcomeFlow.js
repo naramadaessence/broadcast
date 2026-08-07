@@ -88,7 +88,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             
             try {
                 const result = await sendInteractiveMessage(phone, interactivePayload, setting);
-                return { result, text: bodyText, type: 'interactive' };
+                return { action: 'handled', result, text: bodyText, type: 'interactive' };
             } catch (err) {
                 console.warn('[WelcomeFlow] Machine choice interactive failed, falling back to text.', err.message);
                 let textFallback = bodyText;
@@ -272,7 +272,7 @@ export async function sendWelcomeMenu(phone, setting, conversation) {
 
     try {
         const result = await sendInteractiveMessage(phone, interactivePayload, setting);
-        return { result, text: textBody, type: 'interactive' };
+        return { action: 'handled', result, text: textBody, type: 'interactive' };
     } catch (err) {
         console.warn('[WelcomeFlow] Interactive list failed, falling back to text menu.', err.message);
         const result = await sendTextMessage(phone, textBody, setting);
