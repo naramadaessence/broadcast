@@ -102,7 +102,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 }
 
 export async function sendWelcomeMenu(phone, setting, conversation) {
-    const greetingText = `👋 Welcome to My WhatsApp Platform! 🌸 Thank you for contacting us. We offer premium fragrance solutions for homes, offices, hotels, restaurants, retail stores, and commercial spaces.\n\nWhere are you looking to install our fragrance machines?`;
+    const greetingText = `👋 Welcome to ${setting.name || 'Narmada Essence'}! 🌸 Thank you for contacting us. We offer premium fragrance solutions for homes, offices, hotels, restaurants, retail stores, and commercial spaces.\n\nWhere are you looking to install our fragrance machines?`;
     const textBody = `${greetingText}\n\n1. Office\n2. Showroom\n3. Home`;
     
     const interactivePayload = {
