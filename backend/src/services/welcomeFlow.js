@@ -13,38 +13,43 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         else if (choice === 'space_home' || choice === '3' || choice.toLowerCase() === 'home') spaceType = 'Home';
         
         if (spaceType) {
-            let machinesText = `Here are the top recommended machines for your ${spaceType}:\n`;
+            let machineButtons = [];
+            let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
+            
             if (spaceType === 'Office') {
-                machinesText += `🔹 *AromaPro 500* - Ideal for small to medium offices.\n🔹 *ScentTower Pro* - For large open workspaces.`;
+                machineButtons = [
+                    { type: "reply", reply: { id: "machine_aromapro500", title: "AromaPro 500" } },
+                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower Pro" } }
+                ];
             } else if (spaceType === 'Showroom') {
-                machinesText += `🔹 *ScentTower Pro* - High coverage for large areas.\n🔹 *Aroma HVAC System* - Seamless integration for uniform scent.`;
+                machineButtons = [
+                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower Pro" } },
+                    { type: "reply", reply: { id: "machine_hvac", title: "Aroma HVAC System" } }
+                ];
             } else if (spaceType === 'Home') {
-                machinesText += `🔹 *AromaMini* - Perfect for bedrooms and living rooms.\n🔹 *AromaPro 200* - Elegant design for common areas.`;
+                machineButtons = [
+                    { type: "reply", reply: { id: "machine_aromamini", title: "AromaMini" } },
+                    { type: "reply", reply: { id: "machine_aromapro200", title: "AromaPro 200" } }
+                ];
             }
             
-            await sendTextMessage(phone, machinesText, setting);
-            
-            const nextStepText = `What would you like to do next?\n\n1. Book a Free Demo\n2. Talk to Sales`;
             const interactivePayload = {
                 type: "button",
-                body: { text: "Would you like a free demo or to speak with our sales team?" },
-                action: {
-                    buttons: [
-                        { type: "reply", reply: { id: "welcome_demo", title: "Free Demo" } },
-                        { type: "reply", reply: { id: "welcome_talk_sales", title: "Talk to Sales" } }
-                    ]
-                }
+                body: { text: bodyText },
+                action: { buttons: machineButtons }
             };
             
-            await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: spaceType });
+            await updateWelcomeState(conversation, { status: 'awaiting_machine_choice', space: spaceType });
             
             try {
                 await sendInteractiveMessage(phone, interactivePayload, setting);
             } catch (err) {
                 console.warn('[WelcomeFlow] Interactive button failed, falling back to text.', err.message);
-                await sendTextMessage(phone, nextStepText, setting);
+                let textFallback = `${bodyText}\n`;
+                machineButtons.forEach((b, i) => textFallback += `\n${i+1}. ${b.reply.title}`);
+                await sendTextMessage(phone, textFallback, setting);
             }
-            return { action: 'handled', text: machinesText };
+            return { action: 'handled', text: bodyText };
         } else {
             // Customer typed something else instead of picking a menu option.
             // We can clear the flow and let the normal Smart Responder handle it.
@@ -53,6 +58,40 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         }
     }
     
+    if (state.status === 'awaiting_machine_choice') {
+        const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
+        
+        let machineName = '';
+        if (choice === 'machine_aromapro500' || choice.toLowerCase().includes('500')) machineName = 'AromaPro 500';
+        else if (choice === 'machine_scenttower' || choice.toLowerCase().includes('tower')) machineName = 'ScentTower Pro';
+        else if (choice === 'machine_hvac' || choice.toLowerCase().includes('hvac')) machineName = 'Aroma HVAC System';
+        else if (choice === 'machine_aromamini' || choice.toLowerCase().includes('mini')) machineName = 'AromaMini';
+        else if (choice === 'machine_aromapro200' || choice.toLowerCase().includes('200')) machineName = 'AromaPro 200';
+        else machineName = choice; // fallback
+
+        await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: state.space, machine: machineName });
+        
+        const nextStepText = `Great choice! Would you like a free demo or to speak with our sales team?`;
+        const interactivePayload = {
+            type: "button",
+            body: { text: nextStepText },
+            action: {
+                buttons: [
+                    { type: "reply", reply: { id: "welcome_demo", title: "Free Demo" } },
+                    { type: "reply", reply: { id: "welcome_talk_sales", title: "Talk to Sales" } }
+                ]
+            }
+        };
+        
+        try {
+            await sendInteractiveMessage(phone, interactivePayload, setting);
+        } catch (err) {
+            console.warn('[WelcomeFlow] Interactive button failed, falling back to text.', err.message);
+            await sendTextMessage(phone, nextStepText + "\n\n1. Free Demo\n2. Talk to Sales", setting);
+        }
+        return { action: 'handled', text: nextStepText };
+    }
+
     if (state.status === 'awaiting_next_step') {
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
         
@@ -62,7 +101,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             return { action: 'handled', result, text: "Great! Please share your name." };
         } else if (choice === 'welcome_talk_sales' || choice === '2') {
             await clearWelcomeState(conversation);
-            return { action: 'handoff', reason: `customer_selected_talk_to_sales_for_${state.space || 'unknown'}` };
+            return { action: 'handoff', reason: `customer_selected_talk_to_sales_for_${state.machine || 'unknown_machine'}_in_${state.space || 'unknown_space'}` };
         } else {
             await clearWelcomeState(conversation);
             return { action: 'fallback' };
@@ -90,7 +129,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         // Mark for handoff
         conversation.needs_human = true;
         conversation.bot_paused = true;
-        conversation.handoff_reason = `demo_requested_by_${name}_from_${city}`;
+        conversation.handoff_reason = `demo_requested_by_${name}_from_${city}_for_${state.machine || 'unknown_machine'}_in_${state.space || 'unknown_space'}`;
         await conversation.save();
         
         const text = "Thanks! Our sales team will contact you shortly to schedule your free demo.";
