@@ -101,6 +101,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
         let machineName = choice; // fallback
         let productDetails = '';
+        let productImageUrl = null;
         if (choice.startsWith('machine_') && choice !== 'machine_aromapro' && choice !== 'machine_scenttower') {
             const productId = choice.replace('machine_', '');
             try {
@@ -110,6 +111,12 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                     productDetails = `You selected: *${product.name}*\n`;
                     if (product.description) productDetails += `${product.description}\n`;
                     if (product.mrp && product.mrp > 0) productDetails += `Price: ₹${product.mrp}\n`;
+                    
+                    if (product.image_url) {
+                        productImageUrl = product.image_url;
+                    } else if (product.images && product.images.length > 0) {
+                        productImageUrl = product.images[0];
+                    }
                 }
             } catch (e) {
                 console.warn('Could not find product for machine choice:', productId);
@@ -135,6 +142,13 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                 ]
             }
         };
+
+        if (productImageUrl) {
+            interactivePayload.header = {
+                type: "image",
+                image: { link: productImageUrl }
+            };
+        }
 
         try {
             await sendInteractiveMessage(phone, interactivePayload, setting);
