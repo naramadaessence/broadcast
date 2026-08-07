@@ -38,7 +38,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
 
             const shortenName = (name) => {
-                return name.length > 24 ? name.substring(0, 24) : name;
+                return name.length > 20 ? name.substring(0, 20) : name;
             };
 
             let interactivePayload;
@@ -91,13 +91,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                 return { action: 'handled', result, text: bodyText, type: 'interactive' };
             } catch (err) {
                 console.warn('[WelcomeFlow] Machine choice interactive failed, falling back to text.', err.message);
-                let textFallback = bodyText;
-                if (interactivePayload.type === 'list' && interactivePayload.action.sections[0].rows) {
-                    interactivePayload.action.sections[0].rows.forEach((r, i) => textFallback += `\n${i + 1}. ${r.title}`);
-                } else if (interactivePayload.action.buttons) {
-                    interactivePayload.action.buttons.forEach((b, i) => textFallback += `\n${i + 1}. ${b.reply.title}`);
-                }
-                await sendTextMessage(phone, textFallback, setting);
+                await sendTextMessage(phone, bodyText, setting);
             }
             return { action: 'handled', text: bodyText };
         } else {
