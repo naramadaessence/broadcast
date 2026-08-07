@@ -102,12 +102,14 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         let machineName = choice; // fallback
         let productDetails = '';
         let productImageUrl = null;
+        let sku = null;
         if (choice.startsWith('machine_') && choice !== 'machine_aromapro' && choice !== 'machine_scenttower') {
             const productId = choice.replace('machine_', '');
             try {
                 const product = await Product.findById(productId);
                 if (product) {
                     machineName = product.name;
+                    sku = product.sku;
                     productDetails = `You selected: *${product.name}*\n`;
                     if (product.description) productDetails += `${product.description}\n`;
                     if (product.mrp && product.mrp > 0) productDetails += `Price: ₹${product.mrp}\n`;
@@ -131,7 +133,30 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
         await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: state.space, machine: machineName });
 
-        const nextStepText = `${productDetails}\nGreat choice! Would you like a free demo or to speak with our sales team?`.trim();
+        let sentNativeProduct = false;
+        if (sku && setting.whatsapp_catalog_id) {
+             let safeBodyText = productDetails.replace(/\n{3,}/g, '\n\n');
+             if (safeBodyText.length > 900) safeBodyText = safeBodyText.substring(0, 897) + '...';
+             const catalogPayload = {
+                 type: "product",
+                 body: { text: safeBodyText },
+                 action: {
+                     catalog_id: setting.whatsapp_catalog_id,
+                     product_retailer_id: sku
+                 }
+             };
+             try {
+                 await sendInteractiveMessage(phone, catalogPayload, setting);
+                 sentNativeProduct = true;
+             } catch(err) {
+                 console.warn("Failed to send Native Catalog message, falling back.", err.message);
+             }
+        }
+
+        const nextStepText = sentNativeProduct 
+            ? `Great choice! Would you like a free demo or to speak with our sales team?`
+            : `${productDetails}\nGreat choice! Would you like a free demo or to speak with our sales team?`.trim();
+            
         const interactivePayload = {
             type: "button",
             body: { text: nextStepText },
@@ -143,7 +168,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             }
         };
 
-        if (productImageUrl) {
+        if (productImageUrl && !sentNativeProduct) {
             interactivePayload.header = {
                 type: "image",
                 image: { link: productImageUrl }
