@@ -557,7 +557,6 @@ router.post('/', async (req, res) => {
                                     } else if (flowResult.action === 'handoff') {
                                         const handoffText = 'I have notified the store team. A person will join this chat shortly.';
                                         conversation.needs_human = true;
-                                        conversation.bot_paused = true;
                                         conversation.handoff_reason = flowResult.reason;
                                         await conversation.save();
                                         emitToTenant(tenantId, 'handoff_requested', {

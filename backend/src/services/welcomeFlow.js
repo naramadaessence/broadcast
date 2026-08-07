@@ -226,7 +226,6 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
 
         // Mark for handoff
         conversation.needs_human = true;
-        conversation.bot_paused = true;
         conversation.handoff_reason = `demo_requested_by_${name}_from_${city}_for_${state.machine || 'unknown_machine'}_in_${state.space || 'unknown_space'}`;
         await conversation.save();
 
