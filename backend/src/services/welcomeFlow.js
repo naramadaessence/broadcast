@@ -167,7 +167,7 @@ export async function sendWelcomeMenu(phone, setting, conversation) {
     const interactivePayload = {
         type: "list",
         header: { type: "text", text: "Welcome to Narmada Essence! 👋" },
-        body: { text: "Where are you looking to install our fragrance machines?" },
+        body: { text: greetingText },
         footer: { text: "Select an option" },
         action: {
             button: "Select Space",
