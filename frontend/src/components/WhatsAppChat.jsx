@@ -622,11 +622,11 @@ export default function WhatsAppChat() {
     };
     const filterOptions = [
         { value: 'all', label: 'All conversations', count: filterCounts.all },
+        { value: 'needs_human', label: 'Needs human', count: filterCounts.needs_human },
         { value: 'unread', label: 'Unread', count: filterCounts.unread },
         { value: 'paid', label: 'Paid orders', count: filterCounts.paid },
         { value: 'unpaid_orders', label: 'Unpaid orders', count: filterCounts.unpaid_orders },
         { value: 'abandoned_carts', label: 'Abandoned carts', count: filterCounts.abandoned_carts },
-        { value: 'needs_human', label: 'Needs human', count: filterCounts.needs_human },
     ];
     const activeFilterOption = filterOptions.find(option => option.value === activeFilter) || filterOptions[0];
     const conversationName = (conversation) => conversation?.display_name || conversation?.contact_name || conversation?.phone || 'Customer';
