@@ -14,78 +14,89 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         else if (choice === 'space_home' || choice === '3' || choice.toLowerCase() === 'home') spaceType = 'Home';
 
         if (spaceType) {
-            let searchNames = [];
-            if (spaceType === 'Office') searchNames = ["Premium Dispenser", "White Premium Dispenser", "Black Premium Dispenser"];
-            else if (spaceType === 'Showroom') searchNames = ["Premium Remote Dispenser", "White Premium Automatic Dispenser", "White Premium Diffuser"];
-            else if (spaceType === 'Home') searchNames = ["White Mini Premium Diffuser", "Black Mini Premium Diffuser"];
-
-            // Create case-insensitive regexes for the search names to handle casing or extra whitespace in the DB
-            let searchRegexes = searchNames.map(n => new RegExp(n.trim().replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'));
-            let products = await Product.find({ name: { $in: searchRegexes } }).limit(3);
-
-            if (products.length === 0) {
-                // Fallback to searching by space name if exact matches aren't found
+            let products = [];
+            if (spaceType === 'Home' || spaceType === 'Office') {
                 products = await Product.find({
-                    name: { $not: /refill/i },
-                    $or: [
-                        { category: { $regex: spaceType, $options: 'i' } },
-                        { description: { $regex: spaceType, $options: 'i' } },
-                        { name: { $regex: spaceType, $options: 'i' } }
+                    $and: [
+                        { name: { $regex: /dispenser/i } },
+                        { name: { $not: /refill/i } }
                     ]
-                }).limit(3);
-            }
-            if (products.length === 0) {
-                products = await Product.find({ name: { $not: /refill/i } }).limit(2);
+                }).limit(9);
+            } else if (spaceType === 'Showroom') {
+                products = await Product.find({
+                    $and: [
+                        { name: { $regex: /diffuser/i } },
+                        { name: { $not: /refill/i } }
+                    ]
+                }).limit(9);
             }
 
-            let machineButtons = [];
+            if (products.length === 0) {
+                products = await Product.find({ name: { $not: /refill/i } }).limit(9);
+            }
+
             let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
 
             const shortenName = (name) => {
-                if (name === "White Premium Automatic Dispenser") return "White Auto Dispenser";
-                if (name === "White Mini Premium Diffuser") return "White Mini Diffuser";
-                if (name === "Black Mini Premium Diffuser") return "Black Mini Diffuser";
-                if (name === "White Premium Dispenser") return "White Prem Dispenser";
-                if (name === "Black Premium Dispenser") return "Black Prem Dispenser";
-                if (name === "Premium Remote Dispenser") return "Prem Remote Dispense";
-                if (name === "White Premium Diffuser") return "White Prem Diffuser";
-                return name.length > 20 ? name.substring(0, 20) : name;
+                return name.length > 24 ? name.substring(0, 24) : name;
             };
 
+            let interactivePayload;
             if (products.length > 0) {
                 let optionsText = "";
-                machineButtons = products.map((p, index) => {
+                const rows = products.map((p, index) => {
                     optionsText += `\n${index + 1}. *${p.name}*`;
                     return {
-                        type: "reply",
-                        reply: {
-                            id: `machine_${p._id.toString()}`,
-                            title: shortenName(p.name)
-                        }
+                        id: `machine_${p._id.toString()}`,
+                        title: shortenName(p.name)
                     };
                 });
                 bodyText += `\n${optionsText}`;
+
+                if (rows.length > 3) {
+                    interactivePayload = {
+                        type: "list",
+                        header: { type: "text", text: "Select a Machine" },
+                        body: { text: bodyText },
+                        footer: { text: "Choose from the list below" },
+                        action: {
+                            button: "View Options",
+                            sections: [{ title: "Recommended Machines", rows: rows }]
+                        }
+                    };
+                } else {
+                    interactivePayload = {
+                        type: "button",
+                        body: { text: bodyText },
+                        action: { buttons: rows.map(r => ({ type: "reply", reply: r })) }
+                    };
+                }
             } else {
-                machineButtons = [
-                    { type: "reply", reply: { id: "machine_aromapro", title: "AromaPro" } },
-                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower" } }
-                ];
+                interactivePayload = {
+                    type: "button",
+                    body: { text: bodyText },
+                    action: { 
+                        buttons: [
+                            { type: "reply", reply: { id: "machine_aromapro", title: "AromaPro" } },
+                            { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower" } }
+                        ] 
+                    }
+                };
             }
 
-            const interactivePayload = {
-                type: "button",
-                body: { text: bodyText },
-                action: { buttons: machineButtons }
-            };
-
             await updateWelcomeState(conversation, { status: 'awaiting_machine_choice', space: spaceType });
-
+            
             try {
-                await sendInteractiveMessage(phone, interactivePayload, setting);
+                const result = await sendInteractiveMessage(phone, interactivePayload, setting);
+                return { result, text: bodyText, type: 'interactive' };
             } catch (err) {
-                console.warn('[WelcomeFlow] Interactive button failed, falling back to text.', err.message);
-                let textFallback = `${bodyText}\n`;
-                machineButtons.forEach((b, i) => textFallback += `\n${i + 1}. ${b.reply.title}`);
+                console.warn('[WelcomeFlow] Machine choice interactive failed, falling back to text.', err.message);
+                let textFallback = bodyText;
+                if (interactivePayload.type === 'list' && interactivePayload.action.sections[0].rows) {
+                    interactivePayload.action.sections[0].rows.forEach((r, i) => textFallback += `\n${i + 1}. ${r.title}`);
+                } else if (interactivePayload.action.buttons) {
+                    interactivePayload.action.buttons.forEach((b, i) => textFallback += `\n${i + 1}. ${b.reply.title}`);
+                }
                 await sendTextMessage(phone, textFallback, setting);
             }
             return { action: 'handled', text: bodyText };
