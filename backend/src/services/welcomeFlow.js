@@ -26,6 +26,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             if (products.length === 0) {
                 // Fallback to searching by space name if exact matches aren't found
                 products = await Product.find({
+                    name: { $not: /refill/i },
                     $or: [
                         { category: { $regex: spaceType, $options: 'i' } },
                         { description: { $regex: spaceType, $options: 'i' } },
@@ -34,7 +35,7 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
                 }).limit(3);
             }
             if (products.length === 0) {
-                products = await Product.find({}).limit(2);
+                products = await Product.find({ name: { $not: /refill/i } }).limit(2);
             }
 
             let machineButtons = [];
