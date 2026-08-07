@@ -14,14 +14,23 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         else if (choice === 'space_home' || choice === '3' || choice.toLowerCase() === 'home') spaceType = 'Home';
         
         if (spaceType) {
-            let products = await Product.find({
-                $or: [
-                    { category: { $regex: spaceType, $options: 'i' } },
-                    { description: { $regex: spaceType, $options: 'i' } },
-                    { name: { $regex: spaceType, $options: 'i' } }
-                ]
-            }).limit(3);
+            let searchNames = [];
+            if (spaceType === 'Office') searchNames = ["Premium Dispenser", "White Premium Dispenser", "Black Premium Dispenser"];
+            else if (spaceType === 'Showroom') searchNames = ["Premium Remote Dispenser", "White Premium Automatic Dispenser", "White Premium Diffuser"];
+            else if (spaceType === 'Home') searchNames = ["White Mini Premium Diffuser", "Black Mini Premium Diffuser"];
+
+            let products = await Product.find({ name: { $in: searchNames } }).limit(3);
             
+            if (products.length === 0) {
+                // Fallback to searching by space name if exact matches aren't found
+                products = await Product.find({
+                    $or: [
+                        { category: { $regex: spaceType, $options: 'i' } },
+                        { description: { $regex: spaceType, $options: 'i' } },
+                        { name: { $regex: spaceType, $options: 'i' } }
+                    ]
+                }).limit(3);
+            }
             if (products.length === 0) {
                 products = await Product.find({}).limit(2);
             }
@@ -29,12 +38,23 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
             let machineButtons = [];
             let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
             
+            const shortenName = (name) => {
+                if (name === "White Premium Automatic Dispenser") return "White Auto Dispenser";
+                if (name === "White Mini Premium Diffuser") return "White Mini Diffuser";
+                if (name === "Black Mini Premium Diffuser") return "Black Mini Diffuser";
+                if (name === "White Premium Dispenser") return "White Prem Dispenser";
+                if (name === "Black Premium Dispenser") return "Black Prem Dispenser";
+                if (name === "Premium Remote Dispenser") return "Prem Remote Dispense";
+                if (name === "White Premium Diffuser") return "White Prem Diffuser";
+                return name.length > 20 ? name.substring(0, 20) : name;
+            };
+
             if (products.length > 0) {
                 machineButtons = products.map(p => ({
                     type: "reply", 
                     reply: { 
                         id: `machine_${p._id.toString()}`, 
-                        title: p.name.substring(0, 20) 
+                        title: shortenName(p.name)
                     }
                 }));
             } else {
