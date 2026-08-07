@@ -1,4 +1,5 @@
 import { sendTextMessage, sendInteractiveMessage } from './whatsapp.js';
+import Product from '../models/Product.js';
 
 export async function handleWelcomeFlow(tenantId, phone, conversation, messageType, bodyText, payloadId, setting) {
     const state = conversation.bot_state?.welcome_flow || {};
@@ -13,23 +14,33 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
         else if (choice === 'space_home' || choice === '3' || choice.toLowerCase() === 'home') spaceType = 'Home';
         
         if (spaceType) {
+            let products = await Product.find({
+                $or: [
+                    { category: { $regex: spaceType, $options: 'i' } },
+                    { description: { $regex: spaceType, $options: 'i' } },
+                    { name: { $regex: spaceType, $options: 'i' } }
+                ]
+            }).limit(3);
+            
+            if (products.length === 0) {
+                products = await Product.find({}).limit(2);
+            }
+            
             let machineButtons = [];
             let bodyText = `Here are the top recommended machines for your ${spaceType}. Which one are you interested in?`;
             
-            if (spaceType === 'Office') {
+            if (products.length > 0) {
+                machineButtons = products.map(p => ({
+                    type: "reply", 
+                    reply: { 
+                        id: `machine_${p._id.toString()}`, 
+                        title: p.name.substring(0, 20) 
+                    }
+                }));
+            } else {
                 machineButtons = [
-                    { type: "reply", reply: { id: "machine_aromapro500", title: "AromaPro 500" } },
-                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower Pro" } }
-                ];
-            } else if (spaceType === 'Showroom') {
-                machineButtons = [
-                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower Pro" } },
-                    { type: "reply", reply: { id: "machine_hvac", title: "Aroma HVAC System" } }
-                ];
-            } else if (spaceType === 'Home') {
-                machineButtons = [
-                    { type: "reply", reply: { id: "machine_aromamini", title: "AromaMini" } },
-                    { type: "reply", reply: { id: "machine_aromapro200", title: "AromaPro 200" } }
+                    { type: "reply", reply: { id: "machine_aromapro", title: "AromaPro" } },
+                    { type: "reply", reply: { id: "machine_scenttower", title: "ScentTower" } }
                 ];
             }
             
@@ -61,13 +72,22 @@ export async function handleWelcomeFlow(tenantId, phone, conversation, messageTy
     if (state.status === 'awaiting_machine_choice') {
         const choice = payloadId || (messageType === 'text' ? bodyText.trim() : '');
         
-        let machineName = '';
-        if (choice === 'machine_aromapro500' || choice.toLowerCase().includes('500')) machineName = 'AromaPro 500';
-        else if (choice === 'machine_scenttower' || choice.toLowerCase().includes('tower')) machineName = 'ScentTower Pro';
-        else if (choice === 'machine_hvac' || choice.toLowerCase().includes('hvac')) machineName = 'Aroma HVAC System';
-        else if (choice === 'machine_aromamini' || choice.toLowerCase().includes('mini')) machineName = 'AromaMini';
-        else if (choice === 'machine_aromapro200' || choice.toLowerCase().includes('200')) machineName = 'AromaPro 200';
-        else machineName = choice; // fallback
+        let machineName = choice; // fallback
+        if (choice.startsWith('machine_') && choice !== 'machine_aromapro' && choice !== 'machine_scenttower') {
+            const productId = choice.replace('machine_', '');
+            try {
+                const product = await Product.findById(productId);
+                if (product) machineName = product.name;
+            } catch (e) {
+                console.warn('Could not find product for machine choice:', productId);
+            }
+        } else {
+            if (choice === 'machine_aromapro500' || choice.toLowerCase().includes('500')) machineName = 'AromaPro 500';
+            else if (choice === 'machine_scenttower' || choice.toLowerCase().includes('tower')) machineName = 'ScentTower Pro';
+            else if (choice === 'machine_hvac' || choice.toLowerCase().includes('hvac')) machineName = 'Aroma HVAC System';
+            else if (choice === 'machine_aromamini' || choice.toLowerCase().includes('mini')) machineName = 'AromaMini';
+            else if (choice === 'machine_aromapro200' || choice.toLowerCase().includes('200')) machineName = 'AromaPro 200';
+        }
 
         await updateWelcomeState(conversation, { status: 'awaiting_next_step', space: state.space, machine: machineName });
         
