@@ -24,6 +24,7 @@ handoffs, teach missed answers into Smart FAQs, and inspect WhatsApp media.
 
 - Frontend Chat Inbox routes use `/api/v1/whatsapp/chat/*`; backend route
   handlers live in `backend/src/routes/whatsapp-chat.js`.
+- `PATCH /conversations/:id/needs-human` toggles the `needs_human` flag and automatically pauses the bot when set to true. This supports the manual "+ Needs Human" toggle in the Chat Inbox UI.
 - `PATCH /conversations/:id/bot-pause` toggles only the per-conversation
   `bot_paused` flag. Passing `send_feedback: true` while resuming sends the
   customer feedback buttons only for non-handoff support chats that were paused

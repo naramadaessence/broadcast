@@ -88,7 +88,7 @@ export default function WhatsAppChat() {
         conversations, conversationFilterCounts, totalUnread, activeConversation, chatMessages, chatHasMore,
         fetchConversations, fetchChatMessages, fetchOlderMessages, sendChatReply, sendChatTemplate, sendChatMedia,
         markConversationRead, archiveConversation, startNewConversation, updateConversationLabels, updateConversationBotPause,
-        resolveHumanHandoff, teachBotFromConversation,
+        updateConversationNeedsHuman, resolveHumanHandoff, teachBotFromConversation,
         showToast, fetchWhatsAppTemplates, whatsappTemplates,
         contacts, fetchContacts,
     } = useStore();
@@ -830,7 +830,7 @@ export default function WhatsAppChat() {
                                     >
                                         <Icon name={isBotPaused ? 'play' : 'pause'} size={18} />
                                     </button>
-                                    {isNeedsHuman && (
+                                    {isNeedsHuman ? (
                                         <button
                                             className="btn btn--outline"
                                             onClick={() => setShowResolveHandoffModal(true)}
@@ -838,6 +838,19 @@ export default function WhatsAppChat() {
                                             style={{ fontSize: '12px', padding: '4px 10px', borderColor: '#ef4444', color: '#dc2626', background: '#fef2f2' }}
                                         >
                                             Needs Human
+                                        </button>
+                                    ) : (
+                                        <button
+                                            className="btn btn--outline"
+                                            onClick={() => {
+                                                updateConversationNeedsHuman(selectedConvId, true)
+                                                    .then(() => showToast('Marked as Needs Human', 'success'))
+                                                    .catch(err => showToast(err.message || 'Failed', 'error'));
+                                            }}
+                                            title="Mark as Needs Human"
+                                            style={{ fontSize: '12px', padding: '4px 10px', borderColor: '#cbd5e1', color: '#475569', background: '#f8fafc' }}
+                                        >
+                                            + Needs Human
                                         </button>
                                     )}
                                     <button

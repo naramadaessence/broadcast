@@ -772,6 +772,23 @@ export const useStore = create(
                 return result;
             },
 
+            updateConversationNeedsHuman: async (conversationId, needsHuman) => {
+                const result = await api(`/whatsapp/chat/conversations/${conversationId}/needs-human`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ needs_human: needsHuman }),
+                });
+                set(state => ({
+                    activeConversation: state.activeConversation?.id === conversationId
+                        ? { ...state.activeConversation, needs_human: result.needs_human, bot_paused: result.bot_paused }
+                        : state.activeConversation,
+                    conversations: state.conversations.map(c =>
+                        c.id === conversationId ? { ...c, needs_human: result.needs_human, bot_paused: result.bot_paused } : c
+                    ),
+                }));
+                await get().fetchConversations();
+                return result;
+            },
+
             resolveHumanHandoff: async (conversationId, sendFeedback = false) => {
                 const result = await api(`/whatsapp/chat/conversations/${conversationId}/handoff/resolve`, {
                     method: 'PATCH',

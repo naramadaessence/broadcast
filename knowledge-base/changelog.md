@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-08-10 — Add Manual Needs Human Toggle to Chat Inbox
+**What**: Added a "Mark as Needs Human" button to the Chat Inbox thread view.
+**Why**: Allows agents to manually flag conversations as needing human attention directly from the inbox interface.
+**Files Changed**:
+- `backend/src/routes/whatsapp-chat.js`
+- `frontend/src/stores/store.js`
+- `frontend/src/components/WhatsAppChat.jsx`
+- `knowledge-base/changelog.md`
+
 ## 2026-08-06 — Fix DeepSeek API Timeouts
 **What**: Added a retry loop with exponential backoff and a fallback message for DeepSeek API timeouts in `llmResponder.js`.
 **Why**: DeepSeek API was frequently timing out under high load, causing the bot to silently fail and ignore user messages. The retry loop attempts the request up to 3 times, and if it still fails, it sends a polite fallback message to the user instead of ignoring them.

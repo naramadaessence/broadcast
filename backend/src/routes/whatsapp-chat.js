@@ -598,6 +598,26 @@ router.patch('/conversations/:id/archive', async (req, res) => {
     }
 });
 
+router.patch('/conversations/:id/needs-human', async (req, res) => {
+    try {
+        const { needs_human } = req.body;
+        const conv = await WhatsAppConversation.findOne({ _id: req.params.id, tenant_id: req.tenantId });
+        if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+
+        conv.needs_human = Boolean(needs_human);
+        if (conv.needs_human) {
+            conv.bot_paused = true;
+        }
+        await conv.save();
+
+        emitToTenant(req.tenantId, 'chat_updated', { type: 'needs_human_updated', conversationId: conv._id.toString() });
+        res.json({ success: true, needs_human: conv.needs_human, bot_paused: conv.bot_paused });
+    } catch (error) {
+        console.error('[Needs Human] Update error:', error);
+        res.status(500).json({ error: 'Failed to update needs human status' });
+    }
+});
+
 router.patch('/conversations/:id/bot-pause', async (req, res) => {
     try {
         const { paused, send_feedback } = req.body;
