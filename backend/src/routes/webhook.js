@@ -965,7 +965,6 @@ router.post('/', async (req, res) => {
                                     ];
                                     if (handoffKeywords.some(keyword => lowerText.includes(keyword))) {
                                         conversation.needs_human = true;
-                                        conversation.bot_paused = true;
                                         conversation.handoff_reason = 'ai_inferred_handoff';
                                         emitToTenant(tenantId, 'handoff_requested', { conversationId: conversation._id.toString(), reason: 'ai_inferred_handoff' });
                                     }

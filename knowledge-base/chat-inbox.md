@@ -24,7 +24,7 @@ handoffs, teach missed answers into Smart FAQs, and inspect WhatsApp media.
 
 - Frontend Chat Inbox routes use `/api/v1/whatsapp/chat/*`; backend route
   handlers live in `backend/src/routes/whatsapp-chat.js`.
-- `PATCH /conversations/:id/needs-human` toggles the `needs_human` flag and automatically pauses the bot when set to true. This supports the manual "+ Needs Human" toggle in the Chat Inbox UI.
+- `PATCH /conversations/:id/needs-human` toggles the `needs_human` flag. It does **not** automatically pause the bot, allowing the conversation to continue seamlessly.
 - `PATCH /conversations/:id/bot-pause` toggles only the per-conversation
   `bot_paused` flag. Passing `send_feedback: true` while resuming sends the
   customer feedback buttons only for non-handoff support chats that were paused
@@ -46,7 +46,7 @@ handoffs, teach missed answers into Smart FAQs, and inspect WhatsApp media.
   the customer taps or types Yes on the webhook confirmation prompt. That Yes
   path sets `needs_human`, `bot_paused`, and `handoff_reason =
   'customer_confirmed_handoff'`.
-- The webhook automatically flags a conversation as `needs_human = true` (and `bot_paused = true`) with `handoff_reason = 'ai_inferred_handoff'` if the AI's final reply contains keywords implying human follow-up, such as "confirm the appointment" or "will contact you".
+- The webhook automatically flags a conversation as `needs_human = true` with `handoff_reason = 'ai_inferred_handoff'` if the AI's final reply contains keywords implying human follow-up, such as "confirm the appointment" or "will contact you". The bot is **not** paused during this process.
 - When `needs_human` is active, the UI must expose Resolve Handoff as the only
   feedback-sending close action. Do not show the generic Resolve Chat button in
   that state.

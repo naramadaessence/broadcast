@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-08-10 — Do Not Pause Bot on Needs Human Toggle
+**What**: Removed the `bot_paused = true` side-effect when a conversation is flagged as "Needs Human" (both manually and via AI-inferred keywords).
+**Why**: Ensures that the AI can continue assisting the user and answering follow-up questions while the conversation is waiting for human intervention in the queue.
+**Files Changed**:
+- `backend/src/routes/webhook.js`
+- `backend/src/routes/whatsapp-chat.js`
+- `knowledge-base/changelog.md`
+- `knowledge-base/chat-inbox.md`
+
 ## 2026-08-10 — Auto-Flag Needs Human for AI Follow-ups
 **What**: Added logic to automatically set the `needs_human` flag when the AI's response implies human follow-up (e.g., "confirm the appointment").
 **Why**: Ensures conversations that require manual staff action are immediately routed to the "Needs Human" queue without the staff having to catch it manually.

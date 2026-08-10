@@ -605,9 +605,6 @@ router.patch('/conversations/:id/needs-human', async (req, res) => {
         if (!conv) return res.status(404).json({ error: 'Conversation not found' });
 
         conv.needs_human = Boolean(needs_human);
-        if (conv.needs_human) {
-            conv.bot_paused = true;
-        }
         await conv.save();
 
         emitToTenant(req.tenantId, 'chat_updated', { type: 'needs_human_updated', conversationId: conv._id.toString() });
