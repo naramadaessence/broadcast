@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-08-10 — Auto-Flag Needs Human for AI Follow-ups
+**What**: Added logic to automatically set the `needs_human` flag when the AI's response implies human follow-up (e.g., "confirm the appointment").
+**Why**: Ensures conversations that require manual staff action are immediately routed to the "Needs Human" queue without the staff having to catch it manually.
+**Files Changed**:
+- `backend/src/routes/webhook.js`
+- `knowledge-base/changelog.md`
+- `knowledge-base/chat-inbox.md`
+
 ## 2026-08-10 — Add Manual Needs Human Toggle to Chat Inbox
 **What**: Added a "Mark as Needs Human" button to the Chat Inbox thread view.
 **Why**: Allows agents to manually flag conversations as needing human attention directly from the inbox interface.

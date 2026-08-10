@@ -954,6 +954,22 @@ router.post('/', async (req, res) => {
                                     conversation.last_message_text = textToSave.substring(0, 100);
                                     conversation.last_message_at = new Date();
                                     conversation.unread_count = 0;
+
+                                    const lowerText = textToSave.toLowerCase();
+                                    const handoffKeywords = [
+                                        'confirm the appointment',
+                                        'confirm your appointment',
+                                        'will contact you',
+                                        'team will reach out',
+                                        'get back to you shortly'
+                                    ];
+                                    if (handoffKeywords.some(keyword => lowerText.includes(keyword))) {
+                                        conversation.needs_human = true;
+                                        conversation.bot_paused = true;
+                                        conversation.handoff_reason = 'ai_inferred_handoff';
+                                        emitToTenant(tenantId, 'handoff_requested', { conversationId: conversation._id.toString(), reason: 'ai_inferred_handoff' });
+                                    }
+
                                     await conversation.save();
                                     emitToTenant(tenantId, 'chat_updated', { type: 'new_message', conversationId: conversation._id.toString() });
 

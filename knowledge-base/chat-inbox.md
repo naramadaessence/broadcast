@@ -46,6 +46,7 @@ handoffs, teach missed answers into Smart FAQs, and inspect WhatsApp media.
   the customer taps or types Yes on the webhook confirmation prompt. That Yes
   path sets `needs_human`, `bot_paused`, and `handoff_reason =
   'customer_confirmed_handoff'`.
+- The webhook automatically flags a conversation as `needs_human = true` (and `bot_paused = true`) with `handoff_reason = 'ai_inferred_handoff'` if the AI's final reply contains keywords implying human follow-up, such as "confirm the appointment" or "will contact you".
 - When `needs_human` is active, the UI must expose Resolve Handoff as the only
   feedback-sending close action. Do not show the generic Resolve Chat button in
   that state.
