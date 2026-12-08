@@ -4,15 +4,15 @@
 **Test Suite Status**: PASS - `cd backend && npm test` 39/39 (2026-12-08). Frontend checks not re-run.
 
 ## In Progress
-- [ ] Exposed secrets (ISSUE-036): user decided 2026-12-08 NOT to rotate tokens and NOT to rewrite git history (accepted risk). Do not rotate or force-push unless the user asks. The existing values must be entered in Settings/env, since the code no longer has fallbacks.
+- [ ] Exposed secrets (ISSUE-036): git history rewritten and force-pushed 2026-12-08 (all commit SHAs changed; `main` tip right after the rewrite was `4645f94`). The other contributor must re-clone or hard-reset to `origin/main` before pushing, or the old history (with secrets) comes back. User decided NOT to rotate tokens. The existing values must be entered in Settings/env, since the code no longer has fallbacks.
 - [ ] Make sure Razorpay keys + webhook secret are configured in Settings or env on the live host; without them WhatsApp checkout no longer generates a payment link.
 - [ ] Fix ISSUE-037 (Razorpay webhook accepts unsigned requests) and ISSUE-038 (no Meta signature check on WhatsApp webhook).
 - [ ] KB drift to reconcile: bot now calls DeepSeek first (`llmResponder.js`, needs `DEEPSEEK_API_KEY`) though `decisions.md`/README still say local-only; hosting docs say Vercel while recent commits target Hostinger; hardcoded `admin`/`admin123` login in `backend/src/routes/auth.js`.
 - [ ] Verify the customer-side WhatsApp catalogue after Meta finishes async catalogue processing. If products still do not appear, check Meta Commerce Manager catalogue diagnostics and that the configured catalogue is attached to the WhatsApp account/phone storefront.
-- [ ] After deploy, smoke-test live Vercel no-match triage on `https://broadcast-gilt.vercel.app/`: send `fdrdfvdf` or `LALALALA` and confirm the bot sends the plain retry text without Needs Human; send a meaningful unsupported business question and confirm the Yes/No handoff prompt still appears.
+- [ ] After deploy, smoke-test live Vercel no-match triage on `https://narmada-broadcast-8vox.vercel.app/`: send `fdrdfvdf` or `LALALALA` and confirm the bot sends the plain retry text without Needs Human; send a meaningful unsupported business question and confirm the Yes/No handoff prompt still appears.
 - [ ] After deploy, press Settings -> Automation & Hours -> Suggestions Queue -> Build and confirm old `fdrdfvdf`-style junk suggestions disappear while meaningful unanswered questions remain.
-- [ ] Smoke-test live Vercel support feedback on `https://broadcast-gilt.vercel.app/`: resolve a test chat, tap Good/Bad in WhatsApp, and verify the only bot response is "Thank you for your feedback."
-- [ ] Smoke-test live Vercel Chat Inbox freshness on `https://broadcast-gilt.vercel.app/`: receive a new WhatsApp message and verify the conversation list/open thread update within about 5 seconds without refreshing.
+- [ ] Smoke-test live Vercel support feedback on `https://narmada-broadcast-8vox.vercel.app/`: resolve a test chat, tap Good/Bad in WhatsApp, and verify the only bot response is "Thank you for your feedback."
+- [ ] Smoke-test live Vercel Chat Inbox freshness on `https://narmada-broadcast-8vox.vercel.app/`: receive a new WhatsApp message and verify the conversation list/open thread update within about 5 seconds without refreshing.
 - [ ] Smoke-test Chat Inbox filters on the live Vercel URL: All, Unread, Paid orders, Unpaid orders, Abandoned carts, Needs human, filter counts, and conversation chips.
 - [ ] Smoke-test Chat Inbox handoff state on the live Vercel URL: a `needs_human + bot_paused` conversation should show Needs Human/Resolve Handoff but not the green Resolve Chat button, and resolving should send one feedback request.
 - [ ] Confirm Vercel production env vars still include `MONGO_URI` and `JWT_SECRET`.

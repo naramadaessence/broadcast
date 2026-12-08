@@ -40,8 +40,8 @@ Preview, and Development as needed:
 ```bash
 MONGO_URI=<mongodb-connection-string>
 JWT_SECRET=<strong-random-jwt-secret>
-CORS_ORIGINS=https://broadcast-gilt.vercel.app
-APP_DOMAIN=broadcast-gilt.vercel.app
+CORS_ORIGINS=https://narmada-broadcast-8vox.vercel.app
+APP_DOMAIN=narmada-broadcast-8vox.vercel.app
 ```
 
 Optional integration variables are configured in the app UI where possible:
@@ -82,11 +82,13 @@ The current code fails fast in production/Vercel if `MONGO_URI` is missing.
 The active Vercel deployment is:
 
 ```bash
-https://broadcast-gilt.vercel.app/
+https://narmada-broadcast-8vox.vercel.app/
 ```
 
-The previous deployment URL, `https://narmada-broadcast-8vox.vercel.app/`, was
-retired after the earlier Vercel account hit deployment limits.
+Verified 2026-12-08: this URL serves the app and the API (`/api/v1/tenant-settings`
+returns 401 without a token) and redeploys on pushes to `main`. The later URL
+`https://broadcast-gilt.vercel.app/` now returns Vercel `DEPLOYMENT_NOT_FOUND`, and
+`broadcast.innodify.in` does not respond.
 
 ## Deploy From GitHub
 
@@ -126,8 +128,8 @@ exit successfully before deployment handoff.
 After Vercel redeploys:
 
 ```bash
-curl https://broadcast-gilt.vercel.app/health
-curl https://broadcast-gilt.vercel.app/api/v1/tenant-settings
+curl https://narmada-broadcast-8vox.vercel.app/health
+curl https://narmada-broadcast-8vox.vercel.app/api/v1/tenant-settings
 ```
 
 For authenticated checks, log in with the client admin credentials and verify:

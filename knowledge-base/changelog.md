@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 — Rewrite Git History To Scrub Committed Secrets
+**What**: Replaced the Meta token, Razorpay key id/secret and Razorpay webhook secret with `***REMOVED***` in every commit and force-pushed `main`.
+**Why**: Removing them from current files (entry below) left them readable in the public repo's history; the user chose to rewrite history and not rotate tokens.
+**Impact**: All 105 commit SHAs changed. Anyone with an old clone must re-clone or hard-reset to `origin/main` before pushing. The final code tree is unchanged (tree hash `70cb5fd` before and after), so the deploy is a no-op.
+**Files Changed**: git history; `knowledge-base/known-issues.md`, `knowledge-base/active-context.md`, `knowledge-base/security.md`, `knowledge-base/changelog.md`; also corrected the live URL in `knowledge-base/README.md` and `knowledge-base/DEPLOYMENT.md`.
+**Tests**: No code change, so tests were not re-run (identical tree to the 39/39 passing run). Verified 0 occurrences of any secret value across all commit contents and messages, on GitHub's copy and locally.
+**Commit**: see git log
+
+- Tool: `git-filter-repo` (pip) run on a fresh mirror in a temp folder; pushed with `--force-with-lease` against the old tip `eff8dff`.
+- Pre-rewrite backup: `C:\Users\SHIVANSHU\Desktop\Kaam kaaj\narmada-broadcast-backup.git` (local only; contains the secrets).
+- Live URL corrected to `https://narmada-broadcast-8vox.vercel.app/`; `broadcast-gilt.vercel.app` returns `DEPLOYMENT_NOT_FOUND`.
+
 ## 2026-12-08 — Remove Committed Meta Token And Razorpay Secrets
 **What**: Removed a Meta/WhatsApp access token and hardcoded Razorpay key id, key secret and webhook-secret fallbacks from tracked files.
 **Why**: The repo is public on GitHub; these values were readable by anyone (ISSUE-036).

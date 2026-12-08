@@ -3,13 +3,13 @@
 A registry of active bugs, limitations, and workarounds.
 
 ## ISSUE-036: Meta Token And Razorpay Secrets Committed To Public Repo
-**Status**: Accepted Risk (removed from current files; user decided 2026-12-08 not to rotate or rewrite history)
+**Status**: Resolved (removed from files and from git history 2026-12-08; tokens deliberately not rotated per user)
 **Severity**: Critical
 **Discovered**: 2026-12-08
 **Symptom**: The public GitHub repo contained a Meta/WhatsApp access token in `backend/.env.example`, a Razorpay test key id + key secret as hardcoded fallbacks in `backend/src/routes/webhook.js`, and a hardcoded Razorpay webhook-secret fallback in `backend/src/routes/checkout.js`.
 **Root Cause**: Introduced in the initial commit `4ace528` (2026-07-15); fallbacks let the code run without configured keys.
 **Workaround**: Configure Razorpay keys and the webhook secret in Settings or env vars (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`). Without keys, WhatsApp checkout replies "our team will send you a payment link" instead of a link.
-**Fix**: 2026-12-08 removed all three from tracked files; values preserved only in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. The values remain readable in public git history; the user chose (2026-12-08) not to rotate them and not to rewrite history.
+**Fix**: 2026-12-08 removed all three from tracked files; values preserved only in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Git history was then rewritten with git-filter-repo (values replaced by `***REMOVED***` in all 105 commits) and force-pushed to `main`; pre-rewrite mirror backup at `C:\Users\SHIVANSHU\Desktop\Kaam kaaj\narmada-broadcast-backup.git`. The user chose not to rotate the tokens; anyone who cloned before 2026-12-08, or who has an old commit SHA cached by GitHub, may still have them.
 **Regression Test**: `backend/test/regression.test.js` — `no credentials are committed in backend source or example env files`.
 
 ## ISSUE-037: Razorpay Webhook Accepts Unsigned Requests
