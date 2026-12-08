@@ -9,7 +9,7 @@ A registry of active bugs, limitations, and workarounds.
 **Symptom**: The public GitHub repo contained a Meta/WhatsApp access token in `backend/.env.example`, a Razorpay test key id + key secret as hardcoded fallbacks in `backend/src/routes/webhook.js`, and a hardcoded Razorpay webhook-secret fallback in `backend/src/routes/checkout.js`.
 **Root Cause**: Introduced in the initial commit `4ace528` (2026-07-15); fallbacks let the code run without configured keys.
 **Workaround**: Configure Razorpay keys and the webhook secret in Settings or env vars (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`). Without keys, WhatsApp checkout replies "our team will send you a payment link" instead of a link.
-**Fix**: 2026-12-08 removed all three from tracked files; values preserved only in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Still required: rotate the Meta token and both Razorpay secrets (they remain readable in git history), and optionally rewrite history.
+**Fix**: 2026-12-08 removed all three from tracked files; values preserved only in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Still required: rotate the Meta token and both Razorpay secrets. They remain readable in git history; the user chose (2026-12-08) not to rewrite history, so rotation is the fix.
 **Regression Test**: `backend/test/regression.test.js` — `no credentials are committed in backend source or example env files`.
 
 ## ISSUE-037: Razorpay Webhook Accepts Unsigned Requests
