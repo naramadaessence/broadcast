@@ -105,7 +105,11 @@ https://narmada-broadcast-8vox.vercel.app/
 ```
 
 Verified 2026-12-08: this URL serves the app and the API (`/api/v1/tenant-settings`
-returns 401 without a token) and redeploys on pushes to `main`. The later URL
+returns 401 without a token). **It does NOT deploy from this repo.** The Vercel
+project behind it is connected to `MBKANERIYA/narmada_broadcast` (public, last
+deployed commit `f16a024`, 2026-08-10); `naramadaessence/broadcast` has had no
+Vercel deployment since 2026-07-23. Pushing here does not change the live site
+until the Vercel project's Git connection is switched to this repo. The later URL
 `https://broadcast-gilt.vercel.app/` now returns Vercel `DEPLOYMENT_NOT_FOUND`, and
 `broadcast.innodify.in` does not respond.
 

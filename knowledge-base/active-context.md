@@ -4,6 +4,8 @@
 **Test Suite Status**: PASS - `cd backend && npm test` 46/46 (2026-12-08); Vite build PASS.
 
 ## In Progress
+- [ ] **BLOCKER: live site does not deploy from this repo.** `narmada-broadcast-8vox` deploys from `MBKANERIYA/narmada_broadcast` (we have read-only access; last deploy `f16a024`, 2026-08-10). Everything after that (Needs Human auto-flag/no-pause fixes, secret removal, welcome flow) is not live. Fix: in Vercel, switch the project's Git repository to `naramadaessence/broadcast`, or get push access.
+- [ ] `MBKANERIYA/narmada_broadcast` is public and still contains the Meta token and Razorpay fallbacks in its current files and history; the 2026-12-08 history rewrite did not touch it.
 - [ ] Welcome flow go-live: set `CRON_SECRET` in Vercel (value in local `CREDENTIALS_AND_INFRA.md`), redeploy, create the cron-job.org job (see `DEPLOYMENT.md`), then live-test from a phone number ("hi" restarts the flow). Confirm `/welcome/*.jpg` loads on the live URL.
 - [ ] Client to confirm NE 006 belongs in the 500+ sq ft group and the reminder wording.
 - [ ] Exposed secrets (ISSUE-036): git history rewritten and force-pushed 2026-12-08 (all commit SHAs changed; `main` tip right after the rewrite was `4645f94`). The other contributor must re-clone or hard-reset to `origin/main` before pushing, or the old history (with secrets) comes back. User decided NOT to rotate tokens. The existing values must be entered in Settings/env, since the code no longer has fallbacks.
