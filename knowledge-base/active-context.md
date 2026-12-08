@@ -1,9 +1,11 @@
 ## Current Status
 **Last Updated**: 2026-12-08
-**Last Agent Session**: Removed the committed Meta token and Razorpay key/secret fallbacks from tracked files (ISSUE-036); values saved in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Logged webhook-verification gaps ISSUE-037/038.
-**Test Suite Status**: PASS - `cd backend && npm test` 39/39 (2026-12-08). Frontend checks not re-run.
+**Last Agent Session**: Built the automatic welcome flow (welcome text, 7 photos, Home/Office, size, matching products, demo/sales) and daytime 2-hourly reminders via a secret cron endpoint. See `welcome-flow.md`. Earlier the same day: removed committed secrets (ISSUE-036) and rewrote git history.
+**Test Suite Status**: PASS - `cd backend && npm test` 46/46 (2026-12-08); Vite build PASS.
 
 ## In Progress
+- [ ] Welcome flow go-live: set `CRON_SECRET` in Vercel (value in local `CREDENTIALS_AND_INFRA.md`), redeploy, create the cron-job.org job (see `DEPLOYMENT.md`), then live-test from a phone number ("hi" restarts the flow). Confirm `/welcome/*.jpg` loads on the live URL.
+- [ ] Client to confirm NE 006 belongs in the 500+ sq ft group and the reminder wording.
 - [ ] Exposed secrets (ISSUE-036): git history rewritten and force-pushed 2026-12-08 (all commit SHAs changed; `main` tip right after the rewrite was `4645f94`). The other contributor must re-clone or hard-reset to `origin/main` before pushing, or the old history (with secrets) comes back. User decided NOT to rotate tokens. The existing values must be entered in Settings/env, since the code no longer has fallbacks.
 - [ ] Make sure Razorpay keys + webhook secret are configured in Settings or env on the live host; without them WhatsApp checkout no longer generates a payment link.
 - [ ] Fix ISSUE-037 (Razorpay webhook accepts unsigned requests) and ISSUE-038 (no Meta signature check on WhatsApp webhook).

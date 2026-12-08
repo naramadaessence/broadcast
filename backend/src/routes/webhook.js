@@ -175,6 +175,14 @@ router.post('/', async (req, res) => {
                             }
                         }
 
+                        // Last inbound message before this one decides whether the welcome flow starts.
+                        const previousInbound = conversation.isNew
+                            ? null
+                            : await WhatsAppChatMessage.findOne({ conversation_id: conversation._id, direction: 'inbound' })
+                                .sort({ created_at: -1 })
+                                .select('created_at')
+                                .lean();
+
                         // Save chat message
                         const newMsg = await WhatsAppChatMessage.create({
                             tenant_id: tenantId,
@@ -522,11 +530,35 @@ router.post('/', async (req, res) => {
                             await conversation.save();
                         }
 
+                        // --- Start Welcome Flow: first message ever, or back after 7+ days ---
+                        if (
+                            msg.type !== 'order'
+                            && !conversation.bot_paused
+                            && !conversation.needs_human
+                            && botSettings.enabled !== false
+                        ) {
+                            try {
+                                const { shouldStartWelcomeFlow, startWelcomeFlow, publicBaseUrlFromRequest } = await import('../services/welcomeFlow.js');
+                                if (shouldStartWelcomeFlow({ previousInboundAt: previousInbound?.created_at })) {
+                                    await startWelcomeFlow({
+                                        tenantId,
+                                        phone: fromPhone,
+                                        conversation,
+                                        setting,
+                                        baseUrl: publicBaseUrlFromRequest(req),
+                                    });
+                                    continue;
+                                }
+                            } catch (flowErr) {
+                                console.error('[Webhook] Welcome flow start error:', flowErr.message);
+                            }
+                        }
+
                         // --- Welcome Flow Logic ---
                         if (botState.welcome_flow?.status) {
                             try {
-                                const { handleWelcomeFlow } = await import('../services/welcomeFlow.js');
-                                const flowResult = await handleWelcomeFlow(tenantId, fromPhone, conversation, msg.type, bodyText, payloadId, setting);
+                                const { handleWelcomeFlow, publicBaseUrlFromRequest } = await import('../services/welcomeFlow.js');
+                                const flowResult = await handleWelcomeFlow(tenantId, fromPhone, conversation, msg.type, bodyText, payloadId, setting, publicBaseUrlFromRequest(req));
                                 
                                 if (flowResult) {
                                     if (flowResult.action === 'handled' || flowResult.action === 'handled_with_handoff') {
@@ -922,8 +954,8 @@ router.post('/', async (req, res) => {
                                     typeToSave = 'interactive';
                                 } else if (botReply.type === 'welcome_menu') {
                                     interactionType = 'welcome_menu';
-                                    const { sendWelcomeMenu } = await import('../services/welcomeFlow.js');
-                                    const welcomeResult = await sendWelcomeMenu(fromPhone, setting, conversation);
+                                    const { sendWelcomeMenu, publicBaseUrlFromRequest } = await import('../services/welcomeFlow.js');
+                                    const welcomeResult = await sendWelcomeMenu(fromPhone, setting, conversation, { baseUrl: publicBaseUrlFromRequest(req) });
                                     result = welcomeResult.result;
                                     textToSave = welcomeResult.text;
                                     typeToSave = welcomeResult.type;

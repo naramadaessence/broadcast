@@ -73,6 +73,7 @@ narmada_broadcast/
 | `catalogue.md` | Before touching product import, product images, Meta catalogue sync, or WhatsApp product visibility |
 | `hosted-checkout.md` | Before touching checkout sessions, checkout order status, payment links, or commerce chat filters |
 | `chatbot.md` | Before touching Smart FAQs, Smart Automation, embeddings, or bot replies |
+| `welcome-flow.md` | Before touching the automatic welcome / catalogue / size flow, its reminders, or the cron endpoint |
 | `frontend.md` | Before touching the app shell or UI components |
 | `security.md` | Before touching auth, secrets, webhooks, uploads, or payment flows |
 | `changelog.md` | When tracing history or preparing a handoff |

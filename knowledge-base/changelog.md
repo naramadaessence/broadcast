@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-08 — Automatic Welcome Flow With Catalogue, Size Question And Reminders
+**What**: New leads get the client's welcome text, 7 product photos, a Home / Office question, a size question (under 500 / 500+ sq ft), the matching products and Free Demo / Talk to Sales; silent leads get reminders every 2 hours in IST daytime plus a final one at 23 hours.
+**Why**: Client-specified lead flow (replaces the Office / Showroom / Home → machine list flow).
+**Impact**: First-ever messages and messages after 7+ days of silence now start the flow before the AI replies. Greetings restart it (or re-ask the open question within 24h). Needs `CRON_SECRET` in Vercel and a cron-job.org job for reminders. Old `awaiting_machine_choice` states are cleared and fall back to the AI.
+**Files Changed**: `backend/src/services/welcomeFlow.js` (rewritten), `backend/src/services/welcomeReminders.js` (new), `backend/src/routes/cron.js` (new), `backend/src/routes/webhook.js`, `backend/src/app.js`, `vercel.json`, `frontend/public/welcome/*.jpg` (new, 7 photos), `backend/test/regression.test.js`, `knowledge-base/welcome-flow.md` (new), `knowledge-base/README.md`, `knowledge-base/DEPLOYMENT.md`, `knowledge-base/decisions.md`, `knowledge-base/testing.md`, `knowledge-base/active-context.md`, `knowledge-base/changelog.md`
+**Tests**: Added 7 tests; `npm test` 46/46 pass. Dry runs with stubbed WhatsApp/DB checked the full message sequence and reminder send/stop decisions. Vite build emits the photos.
+**Commit**: see git log
+
+- NE 006 placed in the 500+ sq ft group by default (not in either client folder).
+- Reminder text: "Hi! Did you get a chance to look at our range? Tell us if it's for your home or office and we'll suggest the right one." with Home / Office buttons.
+
 ## 2026-12-08 — Rewrite Git History To Scrub Committed Secrets
 **What**: Replaced the Meta token, Razorpay key id/secret and Razorpay webhook secret with `***REMOVED***` in every commit and force-pushed `main`.
 **Why**: Removing them from current files (entry below) left them readable in the public repo's history; the user chose to rewrite history and not rotate tokens.

@@ -42,7 +42,26 @@ MONGO_URI=<mongodb-connection-string>
 JWT_SECRET=<strong-random-jwt-secret>
 CORS_ORIGINS=https://narmada-broadcast-8vox.vercel.app
 APP_DOMAIN=narmada-broadcast-8vox.vercel.app
+CRON_SECRET=<long-random-string>
 ```
+
+`CRON_SECRET` protects the welcome-reminder endpoint. Without it the endpoint
+returns 503 and no reminders are sent.
+
+## Scheduled Jobs (cron-job.org)
+
+Vercel runs no background timers, so welcome-flow reminders are triggered by
+an external cron at cron-job.org (client's account):
+
+| Setting | Value |
+|---------|-------|
+| URL | `https://narmada-broadcast-8vox.vercel.app/api/v1/cron/welcome-reminders` |
+| Schedule | Every 10 minutes |
+| Method | GET |
+| Header | `X-Cron-Secret: <same value as CRON_SECRET>` |
+
+A healthy run returns `{"ok":true,"checked":N,"sent":N,"stopped":N,"failed":N}`.
+See `welcome-flow.md`.
 
 Optional integration variables are configured in the app UI where possible:
 WhatsApp access token, phone number ID, business account ID, catalog ID,

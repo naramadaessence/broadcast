@@ -2,6 +2,24 @@
 
 This document logs the architectural choices made during the development of the WhatsApp Broadcast SaaS.
 
+## Decision: Welcome Reminders Use An External Cron Hitting A Secret Endpoint
+**Date**: 2026-12-08
+**Status**: Accepted
+**Context**: The welcome flow must remind silent leads every 2 hours (09:00–21:00 IST) plus once at 23 hours. The app runs on Vercel serverless, where background workers are disabled, and the client's Vercel plan cannot run sub-daily Vercel Cron jobs.
+**Decision**: cron-job.org (client's free account) calls `GET /api/v1/cron/welcome-reminders` every 10 minutes with an `X-Cron-Secret` header matched against the `CRON_SECRET` env var. The endpoint computes due slots from stored state; slots missed by more than 20 minutes or falling at night are skipped, not sent late. Reminders stay inside the 24-hour window, so no Meta template is needed.
+**Alternatives Considered**: Vercel Cron (once/day on the client's plan), in-process `setInterval` (does not run on Vercel), GitHub Actions schedules (unreliable timing), an approved Meta template for a fixed next-day 12 pm reminder (client chose the 23-hour in-window reminder instead).
+**Consequences**: Reminders depend on cron-job.org being up and the secret matching. Timing is accurate to roughly the cron interval. Moving hosts only needs the URL changed.
+**Superseded By**:
+
+## Decision: Welcome Flow Product Photos Are Static Files, Not Catalogue Lookups
+**Date**: 2026-12-08
+**Status**: Accepted
+**Context**: The client supplied the 7 product photos and the two size groups directly. The previous flow picked products from MongoDB by regex on names, which produced inconsistent lists.
+**Decision**: Ship the 7 photos in `frontend/public/welcome/` and hard-code the groups in `CATALOGUE_PRODUCTS`. Send them as captioned image messages by public URL.
+**Alternatives Considered**: Native WhatsApp catalogue product messages (depend on SKU/catalogue sync state and Meta approval of each item), DB regex lookups (old behaviour).
+**Consequences**: Changing products or groups needs a code change and deploy. No dependency on catalogue sync.
+**Superseded By**:
+
 ## Decision: No-Match Learning Uses Deterministic Triage Before Suggestions
 **Date**: 2026-07-03
 **Status**: Accepted

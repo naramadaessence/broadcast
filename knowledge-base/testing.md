@@ -22,10 +22,12 @@
 
 ## Current Session Status
 
-As of 2026-12-08 (backend only — secret removal):
+As of 2026-12-08 (welcome flow + reminders):
 
-- PASS - `cd backend && npm test` (39 tests, including the new credential-pattern scan).
-- Not run - frontend lint/build and npm audit (no frontend or dependency changes).
+- PASS - `cd backend && npm test` (46 tests, including 7 welcome-flow/reminder tests).
+- PASS - `node --check` on edited backend files; `vercel.json` parses.
+- PASS - `npx vite build` (to a temp outDir; confirms `frontend/public/welcome/*.jpg` are emitted). Frontend lint not run (no `src` changes).
+- Not run - npm audit (no dependency changes).
 
 As of 2026-07-03:
 
@@ -78,6 +80,7 @@ Frontend automated component tests are not configured yet. Until they exist, kee
   replies.
 - Settings must cover secret masking so tokens and payment secrets are not rehydrated into browser form state after reload.
 - Backend source and `backend/.env.example` must contain no committed credentials or literal credential fallbacks (credential-pattern scan test).
+- Welcome flow: exact client welcome text, photo files present, size groups, start rule, space/size classification, reminder slot timing (IST daytime, tolerance, 23h final, window end), cron secret + mount order, and webhook start-before-resume ordering.
 
 ## Mocks, Fakes, and Fixtures
 No shared runtime mocks or fixtures exist yet. Current regression tests use source inspection and pure helper tests so they do not require MongoDB Atlas, Meta, Razorpay, Shopify, Vercel, SMTP, or Socket.io.

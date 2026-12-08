@@ -777,3 +777,104 @@ test('no credentials are committed in backend source or example env files', () =
     }
   }
 });
+
+test('welcome flow sends the exact welcome text and maps the 7 catalogue photos to size groups', async () => {
+  const { WELCOME_TEXT, CATALOGUE_PRODUCTS, productsForSize, SIZE_UNDER_500, SIZE_500_PLUS } = await importFromBackend('src/services/welcomeFlow.js');
+
+  assert.match(WELCOME_TEXT, /^Hello! I’m from Narmada Essence\./);
+  assert.match(WELCOME_TEXT, /at home, in an office, showroom, gym, hotel, or any other space\?/);
+  assert.match(WELCOME_TEXT, /This will help us suggest the right fragrance and solution for your space\.$/);
+
+  assert.equal(CATALOGUE_PRODUCTS.length, 7);
+  for (const product of CATALOGUE_PRODUCTS) {
+    assert.ok(readFileSync(resolve(repoRoot, 'frontend/public/welcome', product.file)).length > 1000, `${product.file} missing`);
+  }
+  assert.deepEqual(productsForSize(SIZE_UNDER_500).map((p) => p.caption.slice(0, 6)), ['NE 001', 'NE 002', 'NE 004', 'NE 004']);
+  assert.deepEqual(productsForSize(SIZE_500_PLUS).map((p) => p.caption.slice(0, 6)), ['NE 005', 'NE 005', 'NE 006']);
+});
+
+test('welcome flow starts for first-time customers and customers back after 7+ days only', async () => {
+  const { shouldStartWelcomeFlow } = await importFromBackend('src/services/welcomeFlow.js');
+  const now = new Date('2026-12-08T10:00:00Z');
+  const daysAgo = (days) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  assert.equal(shouldStartWelcomeFlow({ previousInboundAt: null, now }), true);
+  assert.equal(shouldStartWelcomeFlow({ previousInboundAt: daysAgo(3), now }), false);
+  assert.equal(shouldStartWelcomeFlow({ previousInboundAt: daysAgo(8), now }), true);
+});
+
+test('welcome flow classifies space answers from buttons and free text', async () => {
+  const { classifySpace } = await importFromBackend('src/services/welcomeFlow.js');
+
+  assert.equal(classifySpace('space_home'), 'Home');
+  assert.equal(classifySpace('space_office'), 'Office');
+  assert.equal(classifySpace('For my gym'), 'Office');
+  assert.equal(classifySpace('hotel lobby'), 'Office');
+  assert.equal(classifySpace('home office'), 'Office');
+  assert.equal(classifySpace('2 BHK flat'), 'Home');
+  assert.equal(classifySpace('घर के लिए'), 'Home');
+  assert.equal(classifySpace('what is the price?'), null);
+});
+
+test('welcome flow classifies area answers around the 500 sq ft threshold', async () => {
+  const { classifySize, SIZE_UNDER_500, SIZE_500_PLUS } = await importFromBackend('src/services/welcomeFlow.js');
+
+  assert.equal(classifySize('size_under_500'), SIZE_UNDER_500);
+  assert.equal(classifySize('size_500_plus'), SIZE_500_PLUS);
+  assert.equal(classifySize('around 300 sq ft'), SIZE_UNDER_500);
+  assert.equal(classifySize('1,200 sqft'), SIZE_500_PLUS);
+  assert.equal(classifySize('500'), SIZE_500_PLUS);
+  assert.equal(classifySize('under 500'), SIZE_UNDER_500);
+  assert.equal(classifySize('more than 500'), SIZE_500_PLUS);
+  assert.equal(classifySize('2 BHK'), null);
+  assert.equal(classifySize('what is the price?'), null);
+});
+
+test('welcome reminders go every 2 hours in IST daytime plus a final 23-hour reminder', async () => {
+  const { getDueReminderSlot } = await importFromBackend('src/services/welcomeReminders.js');
+  const HOUR = 60 * 60 * 1000;
+  const ist = (iso) => new Date(`${iso}+05:30`);
+
+  // Customer wrote at 10:00 IST.
+  const morning = ist('2026-12-08T10:00:00');
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 1.5 * HOUR) }), null);
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 2 * HOUR + 5 * 60 * 1000) }), 2);
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 2 * HOUR + 5 * 60 * 1000), lastSlot: 2 }), null);
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 4 * HOUR), lastSlot: 2 }), 4);
+  // A slot missed by more than the tolerance is skipped, not sent late.
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 2 * HOUR + 40 * 60 * 1000) }), null);
+  // 22:00 IST is night: no reminder.
+  assert.equal(getDueReminderSlot({ anchorAt: morning, now: new Date(morning.getTime() + 12 * HOUR), lastSlot: 10 }), null);
+
+  // Customer wrote at 13:00 IST: the 23-hour reminder lands at 12:00 IST next day.
+  const afternoon = ist('2026-12-08T13:00:00');
+  assert.equal(getDueReminderSlot({ anchorAt: afternoon, now: new Date(afternoon.getTime() + 23 * HOUR), lastSlot: 8 }), 23);
+  // Past the 24-hour window nothing is sent.
+  assert.equal(getDueReminderSlot({ anchorAt: afternoon, now: new Date(afternoon.getTime() + 24 * HOUR), lastSlot: 8 }), null);
+});
+
+test('welcome reminder cron endpoint requires the shared secret and is mounted before auth', async () => {
+  const { isValidCronSecret } = await importFromBackend('src/routes/cron.js');
+  const appSource = readRepoFile('backend/src/app.js');
+  const cronSource = readRepoFile('backend/src/routes/cron.js');
+  const vercelConfig = JSON.parse(readRepoFile('vercel.json'));
+
+  assert.equal(isValidCronSecret('s3cret-value', 's3cret-value'), true);
+  assert.equal(isValidCronSecret('wrong-value!', 's3cret-value'), false);
+  assert.equal(isValidCronSecret('', 's3cret-value'), false);
+  assert.equal(isValidCronSecret('anything', ''), false);
+  assert.match(cronSource, /process\.env\.CRON_SECRET/);
+  assert.ok(appSource.indexOf("app.use('/api/v1/cron', cronRoutes)") < appSource.indexOf('app.use(loadSettings)'));
+  assert.ok(vercelConfig.rewrites.some((r) => r.source === '/welcome/(.*)' && r.destination === '/frontend/welcome/$1'));
+});
+
+test('webhook starts the welcome flow before resuming any saved welcome state', () => {
+  const webhookSource = readRepoFile('backend/src/routes/webhook.js');
+  const startIndex = webhookSource.indexOf('shouldStartWelcomeFlow({ previousInboundAt: previousInbound?.created_at })');
+  const resumeIndex = webhookSource.indexOf('if (botState.welcome_flow?.status)');
+
+  assert.ok(startIndex > 0, 'welcome flow start check missing');
+  assert.ok(startIndex < resumeIndex, 'start check must run before resuming saved state');
+  assert.ok(webhookSource.indexOf('const previousInbound') < webhookSource.indexOf('const newMsg = await WhatsAppChatMessage.create'));
+  assert.match(webhookSource, /handleWelcomeFlow\([^)]*publicBaseUrlFromRequest\(req\)\)/);
+});

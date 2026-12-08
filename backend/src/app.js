@@ -27,6 +27,7 @@ import webhookRoutes from './routes/webhook.js';
 import whatsappChatRoutes from './routes/whatsapp-chat.js';
 import checkoutRoutes from './routes/checkout.js';
 import integrationsRoutes from './routes/integrations.js';
+import cronRoutes from './routes/cron.js';
 import { registerJobHandler, startJobWorker } from './services/jobQueue.js';
 import { processCampaignSendJob } from './services/campaignWorker.js';
 import { processShopifySyncJob } from './services/shopifySync.js';
@@ -84,6 +85,8 @@ app.use('/api/v1/uploads', express.static(getUploadsDir()));
 // Public Webhook (No Auth)
 app.use('/api/v1/whatsapp-webhook', webhookRoutes);
 app.use('/api/v1/checkout', checkoutRoutes);
+// Scheduled jobs (secret header, no JWT)
+app.use('/api/v1/cron', cronRoutes);
 
 // Global tenant loader for single client architecture
 app.use(loadSettings);

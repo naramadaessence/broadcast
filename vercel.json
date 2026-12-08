@@ -23,6 +23,10 @@
       "destination": "/frontend/assets/$1"
     },
     {
+      "source": "/welcome/(.*)",
+      "destination": "/frontend/welcome/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/frontend/index.html"
     }
