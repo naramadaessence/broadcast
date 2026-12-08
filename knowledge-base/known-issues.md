@@ -2,6 +2,36 @@
 
 A registry of active bugs, limitations, and workarounds.
 
+## ISSUE-036: Meta Token And Razorpay Secrets Committed To Public Repo
+**Status**: Open (removed from current files; rotation and git-history cleanup still pending)
+**Severity**: Critical
+**Discovered**: 2026-12-08
+**Symptom**: The public GitHub repo contained a Meta/WhatsApp access token in `backend/.env.example`, a Razorpay test key id + key secret as hardcoded fallbacks in `backend/src/routes/webhook.js`, and a hardcoded Razorpay webhook-secret fallback in `backend/src/routes/checkout.js`.
+**Root Cause**: Introduced in the initial commit `4ace528` (2026-07-15); fallbacks let the code run without configured keys.
+**Workaround**: Configure Razorpay keys and the webhook secret in Settings or env vars (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`). Without keys, WhatsApp checkout replies "our team will send you a payment link" instead of a link.
+**Fix**: 2026-12-08 removed all three from tracked files; values preserved only in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Still required: rotate the Meta token and both Razorpay secrets (they remain readable in git history), and optionally rewrite history.
+**Regression Test**: `backend/test/regression.test.js` — `no credentials are committed in backend source or example env files`.
+
+## ISSUE-037: Razorpay Webhook Accepts Unsigned Requests
+**Status**: Open
+**Severity**: High
+**Discovered**: 2026-12-08
+**Symptom**: `POST /api/v1/checkout/razorpay-webhook` processes `payment_link.paid` events that carry no `x-razorpay-signature` header, or any signature when no webhook secret is configured.
+**Root Cause**: `backend/src/routes/checkout.js` only verifies when `signature && webhookSecret` are both present, and does not use `verifyRazorpayWebhookSignature()` from `backend/src/utils/security.js` (which fails closed).
+**Workaround**: None in code. Configure a webhook secret in Razorpay and in Settings.
+**Fix**: Not yet applied — switch the route to `verifyRazorpayWebhookSignature(req.rawBody, signature, webhookSecret)` and reject on false. Confirm the live webhook secret is configured first, or paid-status updates will stop.
+**Regression Test**: None yet (the helper itself is covered by `Razorpay webhook signatures require a valid HMAC over the raw body`).
+
+## ISSUE-038: WhatsApp Webhook Does Not Verify Meta Signatures
+**Status**: Open
+**Severity**: High
+**Discovered**: 2026-12-08
+**Symptom**: `POST /api/v1/whatsapp-webhook` accepts any JSON with `object: whatsapp_business_account`; anyone with the URL can inject fake inbound messages, orders and bot replies.
+**Root Cause**: No `X-Hub-Signature-256` HMAC check (Meta App Secret) in `backend/src/routes/webhook.js`.
+**Workaround**: Keep the webhook URL unpublished.
+**Fix**: Not yet applied — needs the Meta App Secret stored in Settings/env, then an HMAC check over `req.rawBody`.
+**Regression Test**: None yet.
+
 ## ISSUE-035: Hostinger Deployment Shows 503 Service Unavailable and Missing Runtime Logs
 **Status**: Resolved
 **Severity**: High

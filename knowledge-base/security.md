@@ -22,6 +22,8 @@ Security is split across request authentication, singleton client scoping, webho
 - MongoDB must be configured through `MONGO_URI`; rotate/delete any database user whose URI was ever committed or shared.
 - Do not store pause/handoff state only in localStorage; it must be server-side state if it changes webhook behavior.
 - Use placeholders in docs and examples. Production-looking DB, JWT, webhook, Meta, or Razorpay secrets do not belong in the repo.
+- No literal fallback values for credentials (`process.env.X || '<value>'`). A missing key must fail visibly, not fall back to a committed one.
+- Real credentials for this client live only in the host's env vars, the Settings UI, and the git-ignored local file `knowledge-base/CREDENTIALS_AND_INFRA.md` (never commit it; it is listed in `.gitignore`).
 - Keep `ws` pinned through npm overrides until upstream Socket.io dependency ranges allow the patched version without an override.
 
 ## Known Gotchas
@@ -29,9 +31,11 @@ Security is split across request authentication, singleton client scoping, webho
 - `mergeSecretSettings()` preserves stored Razorpay secrets when the frontend sends blank strings. Treat blank secret updates as "unchanged", not "clear this secret".
 - The smart responder uses local embeddings with lexical fallback. Do not make FAQ/product saves depend on any external provider key.
 - `rg` returns exit code 1 when a secret-pattern scan finds no matches; that is a pass for this use case.
+- The Razorpay webhook route in `checkout.js` does its own weaker check instead of `verifyRazorpayWebhookSignature()` and skips verification when the signature header is absent (ISSUE-037). The WhatsApp webhook has no Meta signature check at all (ISSUE-038).
+- Secrets removed on 2026-12-08 (ISSUE-036) are still in git history of the public repo until they are rotated.
 
 ## How It Is Tested
-- `backend/test/regression.test.js` covers env-only Mongo, `/auth/me` session validation, Smart Automation route contracts, Knowledge Base contracts, lexical fallback, absence of external provider key requirements, Razorpay signature validation, removal of public debug/unmounted mailer routes, labeled campaign schema support, realtime event key compatibility, persisted bot pause contracts, settings secret masking, deployment-doc placeholders, and frontend mobile regressions.
+- `backend/test/regression.test.js` covers env-only Mongo, `/auth/me` session validation, Smart Automation route contracts, Knowledge Base contracts, lexical fallback, absence of external provider key requirements, Razorpay signature validation, removal of public debug/unmounted mailer routes, labeled campaign schema support, realtime event key compatibility, persisted bot pause contracts, settings secret masking, deployment-doc placeholders, a credential-pattern scan of `backend/src/**/*.js` and `backend/.env.example` (Meta tokens, Razorpay key ids, literal Razorpay fallbacks), and frontend mobile regressions.
 - Run `npm audit --audit-level=high` from both `frontend/` and `backend/`.
 - Run a targeted secret scan from the repo root for project-specific production-looking examples. Keep exact guard patterns in tests or local scripts so documentation does not contain the literal banned tokens:
 

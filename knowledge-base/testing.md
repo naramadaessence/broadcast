@@ -22,6 +22,11 @@
 
 ## Current Session Status
 
+As of 2026-12-08 (backend only — secret removal):
+
+- PASS - `cd backend && npm test` (39 tests, including the new credential-pattern scan).
+- Not run - frontend lint/build and npm audit (no frontend or dependency changes).
+
 As of 2026-07-03:
 
 - PASS - `cd backend && npm test` (33 tests).
@@ -72,6 +77,7 @@ Frontend automated component tests are not configured yet. Until they exist, kee
   Meta publishing, Shopify sync, Smart Automation matching, and product bot
   replies.
 - Settings must cover secret masking so tokens and payment secrets are not rehydrated into browser form state after reload.
+- Backend source and `backend/.env.example` must contain no committed credentials or literal credential fallbacks (credential-pattern scan test).
 
 ## Mocks, Fakes, and Fixtures
 No shared runtime mocks or fixtures exist yet. Current regression tests use source inspection and pure helper tests so they do not require MongoDB Atlas, Meta, Razorpay, Shopify, Vercel, SMTP, or Socket.io.

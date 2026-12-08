@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
@@ -752,3 +752,28 @@ test('AI WhatsApp product responses return structured product JSON and strip raw
   assert.match(webhookSource, /result\s*=\s*await sendMediaMessage\(fromPhone,\s*'image',\s*\{\s*link:\s*imageUrl\s*\},\s*messageToSend,\s*setting\)/);
 });
 
+
+test('no credentials are committed in backend source or example env files', () => {
+  const files = ['backend/.env.example'];
+  const walk = (relativeDir) => {
+    for (const name of readdirSync(resolve(repoRoot, relativeDir))) {
+      const relativePath = `${relativeDir}/${name}`;
+      if (statSync(resolve(repoRoot, relativePath)).isDirectory()) walk(relativePath);
+      else if (relativePath.endsWith('.js')) files.push(relativePath);
+    }
+  };
+  walk('backend/src');
+
+  const credentialPatterns = [
+    { label: 'Meta access token', pattern: /EAA[A-Za-z0-9]{50,}/ },
+    { label: 'Razorpay key id', pattern: /rzp_(?:test|live)_[A-Za-z0-9]{10,}/ },
+    { label: 'literal fallback for a Razorpay secret', pattern: /(?:RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|RAZORPAY_KEY_ID)\s*\|\|\s*['"]/ },
+  ];
+
+  for (const file of files) {
+    const source = readRepoFile(file);
+    for (const { label, pattern } of credentialPatterns) {
+      assert.doesNotMatch(source, pattern, `${label} found in ${file}; keep credentials in env vars or Settings`);
+    }
+  }
+});

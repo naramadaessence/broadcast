@@ -342,9 +342,10 @@ router.post('/', async (req, res) => {
                                     // Generate direct Razorpay Payment Link
                                     let directPaymentLink = '';
                                     try {
-                                        // Use db setting or fallback to test keys
-                                        const keyId = setting.razorpay_key_id || process.env.RAZORPAY_KEY_ID || '***REMOVED***';
-                                        const keySecret = setting.razorpay_key_secret || process.env.RAZORPAY_KEY_SECRET || '***REMOVED***';
+                                        // Keys come from Settings or env only; when unset, Razorpay throws and
+                                        // the customer gets the "team will send a payment link" message below.
+                                        const keyId = setting.razorpay_key_id || process.env.RAZORPAY_KEY_ID;
+                                        const keySecret = setting.razorpay_key_secret || process.env.RAZORPAY_KEY_SECRET;
                                         
                                         const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
                                         const rzpLink = await razorpay.paymentLink.create({

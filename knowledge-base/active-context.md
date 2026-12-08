@@ -1,9 +1,13 @@
 ## Current Status
-**Last Updated**: 2026-07-25
-**Last Agent Session**: Resolved Hostinger 503 Service Unavailable and empty runtime logs issue. Updated `server.js` to bind to `0.0.0.0`, initiate database connection asynchronously, and return DB status in `/health`.
-**Test Suite Status**: PASS - `node --check src/app.js` and `node --check src/server.js`; backend codebase syntax valid.
+**Last Updated**: 2026-12-08
+**Last Agent Session**: Removed the committed Meta token and Razorpay key/secret fallbacks from tracked files (ISSUE-036); values saved in the git-ignored `knowledge-base/CREDENTIALS_AND_INFRA.md`. Logged webhook-verification gaps ISSUE-037/038.
+**Test Suite Status**: PASS - `cd backend && npm test` 39/39 (2026-12-08). Frontend checks not re-run.
 
 ## In Progress
+- [ ] **Rotate the exposed secrets** (they remain in public git history): Meta/WhatsApp access token, Razorpay test key pair, Razorpay webhook secret. Put new values in Settings/env only. Decide whether to rewrite git history (force-push to `main`).
+- [ ] Make sure Razorpay keys + webhook secret are configured in Settings or env on the live host; without them WhatsApp checkout no longer generates a payment link.
+- [ ] Fix ISSUE-037 (Razorpay webhook accepts unsigned requests) and ISSUE-038 (no Meta signature check on WhatsApp webhook).
+- [ ] KB drift to reconcile: bot now calls DeepSeek first (`llmResponder.js`, needs `DEEPSEEK_API_KEY`) though `decisions.md`/README still say local-only; hosting docs say Vercel while recent commits target Hostinger; hardcoded `admin`/`admin123` login in `backend/src/routes/auth.js`.
 - [ ] Verify the customer-side WhatsApp catalogue after Meta finishes async catalogue processing. If products still do not appear, check Meta Commerce Manager catalogue diagnostics and that the configured catalogue is attached to the WhatsApp account/phone storefront.
 - [ ] After deploy, smoke-test live Vercel no-match triage on `https://broadcast-gilt.vercel.app/`: send `fdrdfvdf` or `LALALALA` and confirm the bot sends the plain retry text without Needs Human; send a meaningful unsupported business question and confirm the Yes/No handoff prompt still appears.
 - [ ] After deploy, press Settings -> Automation & Hours -> Suggestions Queue -> Build and confirm old `fdrdfvdf`-style junk suggestions disappear while meaningful unanswered questions remain.

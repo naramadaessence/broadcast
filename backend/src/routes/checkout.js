@@ -269,7 +269,7 @@ router.post('/razorpay-webhook', async (req, res) => {
     try {
         const signature = req.headers['x-razorpay-signature'];
         const tenant = await Setting.findOne() || {};
-        const webhookSecret = tenant.razorpay_webhook_secret || process.env.RAZORPAY_WEBHOOK_SECRET || '***REMOVED***';
+        const webhookSecret = tenant.razorpay_webhook_secret || process.env.RAZORPAY_WEBHOOK_SECRET;
 
         if (signature && webhookSecret) {
             const expectedSignature = crypto.createHmac('sha256', webhookSecret)

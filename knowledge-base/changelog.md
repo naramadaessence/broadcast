@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 — Remove Committed Meta Token And Razorpay Secrets
+**What**: Removed a Meta/WhatsApp access token and hardcoded Razorpay key id, key secret and webhook-secret fallbacks from tracked files.
+**Why**: The repo is public on GitHub; these values were readable by anyone (ISSUE-036).
+**Impact**: If Razorpay keys are not set in Settings or env, WhatsApp checkout no longer creates a test-mode payment link; the customer gets "Our team will process it and send you a payment link shortly." If no webhook secret is configured, the Razorpay webhook behaves as before for unsigned calls (see ISSUE-037). The values remain in git history until rotated.
+**Files Changed**: `backend/.env.example`, `backend/src/routes/webhook.js`, `backend/src/routes/checkout.js`, `backend/test/regression.test.js`, `knowledge-base/known-issues.md`, `knowledge-base/security.md`, `knowledge-base/testing.md`, `knowledge-base/active-context.md`, `knowledge-base/changelog.md`
+**Tests**: Added `no credentials are committed in backend source or example env files` (failed before the fix, passes after). `cd backend && npm test` — 39/39 pass. `node --check` on both edited routes passes. Frontend not touched, so its lint/build was not run.
+**Commit**: see git log
+
+- Secret values were moved to the git-ignored local file `knowledge-base/CREDENTIALS_AND_INFRA.md` (already listed in `.gitignore`).
+- Verified locally that `new Razorpay()` without keys throws, which the existing catch turns into the "team will send a link" message.
+- Logged two webhook-verification gaps found while doing this: ISSUE-037 (Razorpay) and ISSUE-038 (Meta).
+
 ## 2026-08-10 — Do Not Pause Bot on Needs Human Toggle
 **What**: Removed the `bot_paused = true` side-effect when a conversation is flagged as "Needs Human" (both manually and via AI-inferred keywords).
 **Why**: Ensures that the AI can continue assisting the user and answering follow-up questions while the conversation is waiting for human intervention in the queue.
