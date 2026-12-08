@@ -4,7 +4,7 @@
 **Test Suite Status**: PASS - `cd backend && npm test` 39/39 (2026-12-08). Frontend checks not re-run.
 
 ## In Progress
-- [ ] **Rotate the exposed secrets** (they remain in public git history): Meta/WhatsApp access token, Razorpay test key pair, Razorpay webhook secret. Put new values in Settings/env only. Git history is deliberately NOT being rewritten (user decision 2026-12-08), so rotation is the only remediation.
+- [ ] Exposed secrets (ISSUE-036): user decided 2026-12-08 NOT to rotate tokens and NOT to rewrite git history (accepted risk). Do not rotate or force-push unless the user asks. The existing values must be entered in Settings/env, since the code no longer has fallbacks.
 - [ ] Make sure Razorpay keys + webhook secret are configured in Settings or env on the live host; without them WhatsApp checkout no longer generates a payment link.
 - [ ] Fix ISSUE-037 (Razorpay webhook accepts unsigned requests) and ISSUE-038 (no Meta signature check on WhatsApp webhook).
 - [ ] KB drift to reconcile: bot now calls DeepSeek first (`llmResponder.js`, needs `DEEPSEEK_API_KEY`) though `decisions.md`/README still say local-only; hosting docs say Vercel while recent commits target Hostinger; hardcoded `admin`/`admin123` login in `backend/src/routes/auth.js`.

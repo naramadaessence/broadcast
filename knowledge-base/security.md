@@ -32,7 +32,7 @@ Security is split across request authentication, singleton client scoping, webho
 - The smart responder uses local embeddings with lexical fallback. Do not make FAQ/product saves depend on any external provider key.
 - `rg` returns exit code 1 when a secret-pattern scan finds no matches; that is a pass for this use case.
 - The Razorpay webhook route in `checkout.js` does its own weaker check instead of `verifyRazorpayWebhookSignature()` and skips verification when the signature header is absent (ISSUE-037). The WhatsApp webhook has no Meta signature check at all (ISSUE-038).
-- Secrets removed on 2026-12-08 (ISSUE-036) are still in git history of the public repo until they are rotated.
+- Secrets removed on 2026-12-08 (ISSUE-036) are still in git history of the public repo; not rotating them is an accepted risk (user decision).
 
 ## How It Is Tested
 - `backend/test/regression.test.js` covers env-only Mongo, `/auth/me` session validation, Smart Automation route contracts, Knowledge Base contracts, lexical fallback, absence of external provider key requirements, Razorpay signature validation, removal of public debug/unmounted mailer routes, labeled campaign schema support, realtime event key compatibility, persisted bot pause contracts, settings secret masking, deployment-doc placeholders, a credential-pattern scan of `backend/src/**/*.js` and `backend/.env.example` (Meta tokens, Razorpay key ids, literal Razorpay fallbacks), and frontend mobile regressions.
